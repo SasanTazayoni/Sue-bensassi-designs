@@ -1,7 +1,7 @@
 {% load static %}
 
 <!doctype html>
-<html lang="en">
+<html lang="en-GB">
 <head>
   {% block meta %}
     <meta http-equiv="X-UA-Compatible" content="ie=edge">
@@ -156,10 +156,13 @@
                 Are you sure you want to log out?
             </div>
             <div class="modal-footer d-flex justify-content-center align-items-center">
-              <a href="{% url 'account_logout' %}" class="button button-small btn-secondary px-2">
-                <i></i><i></i>
-                <span>Yes</span>
-              </a>
+              <form action="{% url 'account_logout' %}" method="POST" class="d-flex justify-content-center align-items-center">
+                {% csrf_token %}
+                <button type="submit" class="button button-small btn-secondary px-2">
+                  <i></i><i></i>
+                  <span>Yes</span>
+                </button>
+              </form>
               <button type="button" class="button button-small btn-info px-2" data-dismiss="modal">
                 <i></i><i></i>
                 <span>No</span>

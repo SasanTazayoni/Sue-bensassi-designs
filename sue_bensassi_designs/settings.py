@@ -14,8 +14,21 @@ from pathlib import Path
 import cloudinary
 import os
 import dj_database_url
+from django.core.exceptions import ImproperlyConfigured
 if os.path.isfile('env.py'):
     import env
+
+
+def env_bool(name, default=False):
+    """
+    Read a boolean environment variable. Only 'true', '1', 'yes' and 'on'
+    (any case) count as True, so DEBUG=False really means False.
+    """
+    value = os.environ.get(name)
+    if value is None:
+        return default
+    return value.strip().lower() in ('true', '1', 'yes', 'on')
+
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -28,7 +41,32 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 SECRET_KEY = os.environ.get("SECRET_KEY")
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = os.environ.get("DEBUG", False)
+DEBUG = env_bool("DEBUG")
+
+# Fail at startup (and at deploy time) rather than on a customer's request
+# if production is missing configuration.
+if not DEBUG:
+    REQUIRED_ENV_VARS = [
+        'SECRET_KEY',
+        'HOST',
+        'DATABASE_URL',
+        'CLOUDINARY_URL',
+        'STRIPE_PUBLIC_KEY',
+        'STRIPE_SECRET_KEY',
+        'STRIPE_WH_SECRET',
+        'EMAIL_HOST_USER',
+        'TEMP_EMAIL',
+    ]
+    if 'DEVELOPMENT' not in os.environ:
+        REQUIRED_ENV_VARS.append('EMAIL_HOST_PASS')
+    missing_env_vars = [
+        name for name in REQUIRED_ENV_VARS if not os.environ.get(name)
+    ]
+    if missing_env_vars:
+        raise ImproperlyConfigured(
+            'Missing required environment variables: '
+            + ', '.join(missing_env_vars)
+        )
 
 ALLOWED_HOSTS = []
 CSRF_TRUSTED_ORIGINS = []
@@ -39,6 +77,21 @@ if host:
 localhost = os.environ.get("LOCALHOST")
 if localhost:
     ALLOWED_HOSTS.append(localhost)
+
+# HTTPS hardening for production. Local development runs over plain http,
+# so these only apply when DEBUG is off.
+# X-Frame-Options / CSP frame-ancestors are deliberately NOT set: the site
+# must stay embeddable in iframes on other sites.
+if not DEBUG:
+    # Heroku terminates TLS at its router and forwards the original scheme
+    # in this header. Without it, SECURE_SSL_REDIRECT loops forever.
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+    SECURE_SSL_REDIRECT = True
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    # Start with one hour; raise to 31536000 (one year) once HTTPS has
+    # been confirmed working in production.
+    SECURE_HSTS_SECONDS = 3600
 
 # Application definition
 
@@ -134,7 +187,7 @@ ACCOUNT_EMAIL_REQUIRED = True
 ACCOUNT_EMAIL_VERIFICATION = 'mandatory'
 ACCOUNT_AUTHENTICATION_METHOD = 'email'
 ACCOUNT_SIGNUP_EMAIL_ENTER_TWICE = True
-ACCOUNT_LOGOUT_ON_GET = True
+ACCOUNT_LOGOUT_ON_GET = False
 ACCOUNT_USERNAME_MIN_LENGTH = 4
 ACCOUNT_UNIQUE_EMAIL = True
 LOGIN_URL = '/accounts/login/'
@@ -185,7 +238,7 @@ AUTH_PASSWORD_VALIDATORS = [
 # Internationalization
 # https://docs.djangoproject.com/en/4.2/topics/i18n/
 
-LANGUAGE_CODE = 'en-us'
+LANGUAGE_CODE = 'en-gb'
 
 TIME_ZONE = 'UTC'
 
@@ -214,3 +267,53 @@ STRIPE_CURRENCY = 'gbp'
 STRIPE_PUBLIC_KEY = os.getenv('STRIPE_PUBLIC_KEY', '')
 STRIPE_SECRET_KEY = os.getenv('STRIPE_SECRET_KEY', '')
 STRIPE_WH_SECRET = os.getenv('STRIPE_WH_SECRET', '')
+
+# Logging
+# Send logs to stdout so they appear in `heroku logs`. Django's default
+# config only logs to the console when DEBUG is on, so production errors
+# (including 500 tracebacks) were previously lost.
+LOCAL_APPS = [
+    'core',
+    'products',
+    'cart',
+    'checkout',
+    'profiles',
+    'newsletter',
+    'contact',
+]
+
+LOGGING = {
+    'version': 1,
+    'disable_existing_loggers': False,
+    'formatters': {
+        'simple': {
+            'format': '{levelname} {name}: {message}',
+            'style': '{',
+        },
+    },
+    'handlers': {
+        'console': {
+            'class': 'logging.StreamHandler',
+            'formatter': 'simple',
+        },
+    },
+    'root': {
+        'handlers': ['console'],
+        'level': 'WARNING',
+    },
+    'loggers': {
+        'django': {
+            'handlers': ['console'],
+            'level': os.environ.get('DJANGO_LOG_LEVEL', 'INFO'),
+            'propagate': False,
+        },
+        **{
+            app: {
+                'handlers': ['console'],
+                'level': 'INFO',
+                'propagate': False,
+            }
+            for app in LOCAL_APPS
+        },
+    },
+}

@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+
+{% block meta %}
+    {{ block.super }}
+    <meta name="robots" content="noindex, nofollow">
+{% endblock %}
+
+{% block extra_title %}Log Out | Sue Bensassi Designs{% endblock extra_title %}
+
+{% block content %}
+<main class="background">
+    <div class="container top-container d-flex justify-content-center align-items-center" data-top-block>
+        <!-- Logout confirmation (shown when JavaScript is off or the logout URL is opened directly) -->
+        <div class="card form-container">
+            <header class="text-center">
+                <h1>Log Out</h1>
+            </header>
+            <hr class="divider">
+            <p class="text-center">Are you sure you want to log out?</p>
+            <form action="{% url 'account_logout' %}" method="POST" class="d-flex justify-content-center align-items-center flex-column form">
+                {% csrf_token %}
+                {{ redirect_field }}
+                <div class="btn-container">
+                    <button class="button btn-secondary px-2" type="submit">
+                        <i></i><i></i>
+                        <span>Log out</span>
+                    </button>
+                    <a class="button btn-info px-2" href="{% url 'home' %}">
+                        <i></i><i></i>
+                        <span>Cancel</span>
+                    </a>
+                </div>
+            </form>
+        </div>
+    </div>
+</main>
+{% endblock content %}
