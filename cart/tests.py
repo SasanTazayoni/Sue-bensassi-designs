@@ -5,19 +5,6 @@ from django.contrib.messages import get_messages
 from products.models import Product, Category
 from urllib.parse import urlencode
 from django.contrib import messages
-from cart.templatetags.cart_tools import calc_subtotal
-
-
-class TestCalcSubtotal(TestCase):
-    """ Test the calc_subtotal template filter. """
-
-    def test_calc_subtotal(self):
-        """ Test that calc_subtotal returns price * quantity. """
-        self.assertEqual(calc_subtotal(10.00, 3), 30.00)
-
-    def test_calc_subtotal_zero_quantity(self):
-        """ Test that calc_subtotal returns 0 for zero quantity. """
-        self.assertEqual(calc_subtotal(10.00, 0), 0.00)
 
 
 class ViewCartTest(TestCase):
@@ -28,6 +15,62 @@ class ViewCartTest(TestCase):
         response = self.client.get(reverse('view_cart'))
         self.assertEqual(response.status_code, 200)
         self.assertTemplateUsed(response, 'cart/cart.html')
+
+
+class CartPageRenderingTest(TestCase):
+    """ Test what the cart page shows for the items in the session. """
+
+    def setUp(self):
+        self.product = Product.objects.create(
+            name='Test Product',
+            description='Test description',
+            price='12.50',
+            stock=10,
+        )
+        session = self.client.session
+        session['cart'] = {str(self.product.id): 3}
+        session.save()
+
+    def test_line_subtotal_and_grand_total(self):
+        """ The line subtotal and grand total use Decimal price x quantity. """
+        response = self.client.get(reverse('view_cart'))
+        self.assertContains(response, '<strong>£12.50</strong>')  # unit price
+        self.assertContains(response, '<strong>£37.50</strong>')  # line subtotal
+        self.assertContains(response, 'Grand Total: £37.50')
+
+    def test_remove_link_uses_rendered_url(self):
+        """ The remove link carries its URL from {% url %}. """
+        response = self.client.get(reverse('view_cart'))
+        remove_url = reverse('remove_from_cart', args=[self.product.id])
+        self.assertContains(response, f'data-remove-url="{remove_url}"')
+
+    def test_quantity_stepper_markup(self):
+        """ The +/- buttons are wrapped for quantityStepper.js. """
+        response = self.client.get(reverse('view_cart'))
+        self.assertContains(response, 'data-quantity-stepper')
+        self.assertContains(response, 'js/quantityStepper.js')
+        self.assertContains(response, 'js/cartActions.js')
+
+
+class CartContentsIgnoresInvalidQuantitiesTest(TestCase):
+    """ Old sessions may still hold quantities below 1. """
+
+    def test_non_positive_quantities_are_ignored(self):
+        cheap = Product.objects.create(
+            name='Cheap', description='x', price='20.00', stock=10,
+        )
+        dear = Product.objects.create(
+            name='Dear', description='x', price='50.00', stock=10,
+        )
+        session = self.client.session
+        session['cart'] = {str(dear.id): 1, str(cheap.id): -1}
+        session.save()
+
+        response = self.client.get(reverse('view_cart'))
+
+        self.assertEqual(response.context['grand_total'], 50)
+        self.assertEqual(response.context['product_count'], 1)
+        self.assertEqual(len(response.context['cart_items']), 1)
 
 
 class AddToCartViewTest(TestCase):
@@ -152,6 +195,85 @@ class AddToCartInvalidQuantityTest(TestCase):
             'redirect_url': reverse('products'),
         })
         self.assertEqual(response.status_code, 302)
+
+    def _post_quantity(self, quantity):
+        return self.client.post(reverse('add_to_cart', args=[self.product.id]), {
+            'quantity': quantity,
+            'redirect_url': reverse('products'),
+        })
+
+    def test_zero_quantity_is_rejected(self):
+        """ A quantity of 0 is not added to the cart. """
+        response = self._post_quantity(0)
+        self.assertNotIn(str(self.product.id), self.client.session.get('cart', {}))
+        messages = list(get_messages(response.wsgi_request))
+        self.assertEqual(str(messages[0]), 'Quantity must be greater than zero.')
+
+    def test_negative_quantity_is_rejected(self):
+        """ A negative quantity is not added (it would lower the total). """
+        response = self._post_quantity(-1)
+        self.assertNotIn(str(self.product.id), self.client.session.get('cart', {}))
+        messages = list(get_messages(response.wsgi_request))
+        self.assertEqual(str(messages[0]), 'Quantity must be greater than zero.')
+
+    def test_negative_quantity_does_not_reduce_existing_item(self):
+        """ A negative quantity cannot shrink an item already in the cart. """
+        session = self.client.session
+        session['cart'] = {str(self.product.id): 3}
+        session.save()
+
+        self._post_quantity(-2)
+
+        self.assertEqual(self.client.session['cart'][str(self.product.id)], 3)
+
+
+class AddToCartRedirectTest(TestCase):
+    """ redirect_url may only send the shopper somewhere on this site. """
+
+    def setUp(self):
+        self.product = Product.objects.create(
+            name='Test Product',
+            description='Test description',
+            price=10.00,
+            stock=50,
+        )
+
+    def _post_redirect(self, redirect_url):
+        return self.client.post(reverse('add_to_cart', args=[self.product.id]), {
+            'quantity': 1,
+            'redirect_url': redirect_url,
+        })
+
+    def test_same_site_path_is_followed(self):
+        url = reverse('product_detail', args=[self.product.id])
+        response = self._post_redirect(url)
+        self.assertRedirects(response, url, fetch_redirect_response=False)
+
+    def test_same_site_path_with_query_is_followed(self):
+        url = reverse('products') + '?category=photo_frames&page=2'
+        response = self._post_redirect(url)
+        self.assertRedirects(response, url, fetch_redirect_response=False)
+
+    def test_external_urls_fall_back_to_products(self):
+        for url in [
+            'https://evil.example.com/',
+            '//evil.example.com/',
+            'javascript:alert(1)',
+        ]:
+            with self.subTest(url=url):
+                response = self._post_redirect(url)
+                self.assertRedirects(
+                    response, reverse('products'), fetch_redirect_response=False
+                )
+
+    def test_rejected_quantity_also_uses_safe_redirect(self):
+        response = self.client.post(reverse('add_to_cart', args=[self.product.id]), {
+            'quantity': -1,
+            'redirect_url': 'https://evil.example.com/',
+        })
+        self.assertRedirects(
+            response, reverse('products'), fetch_redirect_response=False
+        )
 
 
 class AdjustCartViewTest(TestCase):

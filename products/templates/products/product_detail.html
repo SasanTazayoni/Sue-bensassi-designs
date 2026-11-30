@@ -2,7 +2,7 @@
 {% load static %}
 
 {% block extra_js %}
-    <script src="{% static 'js/quantityInput.js' %}" defer></script>
+    <script src="{% static 'js/quantityStepper.js' %}" defer></script>
 {% endblock %}
 
 {% block extra_title %}{{ product.name }} | Sue Bensassi Designs{% endblock %}
@@ -60,17 +60,17 @@
                                     <div class="col-12 text-center">
                                         <p class="mt-3"><strong>Quantity:</strong></p>
                                         <div class="form-group quantity-update">
-                                            <div class="input-group">
+                                            <div class="input-group" data-quantity-stepper>
                                                 <div class="input-group-prepend">
-                                                    <button class="button button-square btn-secondary" data-decrement>
+                                                    <button type="button" class="button button-square btn-secondary" aria-label="Decrease quantity" data-decrement>
                                                         <i></i><i></i>
                                                         <span><i class="fas fa-minus"></i></span>
                                                     </button>
                                                 </div>
                                                 <input type="number" class="form-control" name="quantity" value="1" min="1" max="{{ product.stock }}"
-                                                    data-product="{{ product.id }}">
+                                                    aria-label="Quantity">
                                                 <div class="input-group-append">
-                                                    <button class="button button-square btn-secondary" data-increment>
+                                                    <button type="button" class="button button-square btn-secondary" aria-label="Increase quantity" data-increment>
                                                         <i></i><i></i>
                                                         <span><i class="fas fa-plus"></i></span>
                                                     </button>

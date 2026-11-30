@@ -6,8 +6,24 @@ from django.shortcuts import (
     HttpResponse
 )
 from django.contrib import messages
+from django.utils.http import url_has_allowed_host_and_scheme
 from products.models import Product
 from urllib.parse import urlencode
+
+
+def _safe_redirect_url(request, url):
+    """
+    Return url if it points back to this site, otherwise the products page.
+    Stops redirect_url being used to send shoppers to another website.
+    """
+
+    if url and url_has_allowed_host_and_scheme(
+        url,
+        allowed_hosts={request.get_host()},
+        require_https=request.is_secure(),
+    ):
+        return url
+    return reverse('products')
 
 
 def view_cart(request):
@@ -20,12 +36,20 @@ def add_to_cart(request, item_id):
     """ Add a quantity of the specified product to the shopping cart. """
 
     product = get_object_or_404(Product, pk=item_id)
+    redirect_url = _safe_redirect_url(
+        request, request.POST.get('redirect_url')
+    )
     try:
         quantity = int(request.POST.get('quantity'))
     except (TypeError, ValueError):
         messages.error(request, 'Invalid quantity.')
-        return redirect(reverse('products'))
-    redirect_url = request.POST.get('redirect_url') or reverse('products')
+        return redirect(redirect_url)
+
+    # Without this, a negative quantity lowers the cart total and
+    # increases stock at checkout.
+    if quantity < 1:
+        messages.error(request, 'Quantity must be greater than zero.')
+        return redirect(redirect_url)
 
     cart = request.session.get('cart', {})
 

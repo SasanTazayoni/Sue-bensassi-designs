@@ -3,7 +3,8 @@
 {% load cart_tools %}
 
 {% block extra_js %}
-    <script src="{% static 'js/shoppingCartQuantities.js' %}" defer></script>
+    <script src="{% static 'js/quantityStepper.js' %}" defer></script>
+    <script src="{% static 'js/cartActions.js' %}" defer></script>
 {% endblock %}
 
 {% block meta %}
@@ -61,16 +62,16 @@
                         <form class="form update-form" action="{% url 'adjust_cart' item.item_id %}" method="POST" data-form>
                             {% csrf_token %}
                             <div class="form-group my-3">
-                                <div class="input-group">
+                                <div class="input-group" data-quantity-stepper>
                                     <div class="input-group-prepend">
-                                        <button class="button button-square btn-secondary" aria-label="Decrease quantity" data-decrement>
+                                        <button type="button" class="button button-square btn-secondary" aria-label="Decrease quantity" data-decrement>
                                             <i></i><i></i>
                                             <span><i class="fas fa-minus fa-sm"></i></span>
                                         </button>
                                     </div>
-                                    <input type="number" class="form-control form control-sm" name="quantity" value="{{ item.quantity }}" min="1" max="{{ item.product.stock }}" data-product="{{ item.item_id }}" aria-label="Quantity for {{ item.product.name }}">
+                                    <input type="number" class="form-control form control-sm" name="quantity" value="{{ item.quantity }}" min="1" max="{{ item.product.stock }}" aria-label="Quantity for {{ item.product.name }}">
                                     <div class="input-group-append">
-                                        <button class="button button-square btn-secondary" aria-label="Increase quantity" data-increment>
+                                        <button type="button" class="button button-square btn-secondary" aria-label="Increase quantity" data-increment>
                                             <i></i><i></i>
                                             <span><i class="fas fa-plus fa-sm"></i></span>
                                         </button>
@@ -84,7 +85,7 @@
                                 </div>
                                 <!-- remove -->
                                 <div class="col text-right">
-                                    <a href="#" role="button" class="remove-link text-danger" id="remove_{{ item.item_id }}"><strong>Remove</strong></a>
+                                    <a href="#" role="button" class="remove-link text-danger" data-remove-url="{% url 'remove_from_cart' item.item_id %}"><strong>Remove</strong></a>
                                 </div>
                             </div>
                         </form>
@@ -138,23 +139,4 @@
         <i class="fa-regular fa-circle-up"></i>
     </a>
 </main>
-{% endblock %}
-
-{% block postloadjs %}
-    <script>
-        // Remove item and reload on click
-        $('.remove-link').click(function (e) {
-            e.preventDefault();
-            const csrfToken = "{{ csrf_token }}";
-            const itemId = $(this).attr('id').split('remove_')[1];
-            const url = `/cart/remove/${itemId}/`;
-            const data = { 'csrfmiddlewaretoken': csrfToken };
-
-            $.post(url, data).done(function () {
-                location.reload();
-            }).fail(function () {
-                location.reload();
-            });
-        });
-    </script>
 {% endblock %}
