@@ -6,7 +6,10 @@ from products.models import Product
 class StaticViewSitemap(Sitemap):
     changefreq = 'monthly'
 
-    _items = {
+    # Not named `_items`: that would shadow Sitemap._items(), Django's
+    # internal method, and crash the sitemap with "'dict' object is not
+    # callable".
+    PAGE_PRIORITIES = {
         'home':           1.0,
         'products':       0.9,
         'about':          0.7,
@@ -18,10 +21,10 @@ class StaticViewSitemap(Sitemap):
     }
 
     def items(self):
-        return list(self._items.keys())
+        return list(self.PAGE_PRIORITIES.keys())
 
     def priority(self, item):
-        return self._items[item]
+        return self.PAGE_PRIORITIES[item]
 
     def location(self, item):
         return reverse(item)
