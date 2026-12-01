@@ -103,11 +103,9 @@ INSTALLED_APPS = [
     'django.contrib.messages',
     'django.contrib.staticfiles',
     'django.contrib.sitemaps',
-    'cloudinary_storage',
     'django.contrib.sites',
     'allauth',
     'allauth.account',
-    'allauth.socialaccount',
     'cloudinary',
     'core',
     'products',
@@ -183,10 +181,18 @@ else:
     DEFAULT_FROM_EMAIL = os.environ.get('EMAIL_HOST_USER')
     TEMP_EMAIL = os.environ.get('TEMP_EMAIL')
 
-ACCOUNT_EMAIL_REQUIRED = True
+# django-allauth 65 settings. ACCOUNT_LOGIN_METHODS and ACCOUNT_SIGNUP_FIELDS
+# replace the old ACCOUNT_AUTHENTICATION_METHOD, ACCOUNT_EMAIL_REQUIRED and
+# ACCOUNT_SIGNUP_EMAIL_ENTER_TWICE (a trailing * marks a required field).
+ACCOUNT_LOGIN_METHODS = {'email'}
+ACCOUNT_SIGNUP_FIELDS = [
+    'username*',
+    'email*',
+    'email2*',
+    'password1*',
+    'password2*',
+]
 ACCOUNT_EMAIL_VERIFICATION = 'mandatory'
-ACCOUNT_AUTHENTICATION_METHOD = 'email'
-ACCOUNT_SIGNUP_EMAIL_ENTER_TWICE = True
 ACCOUNT_LOGOUT_ON_GET = False
 ACCOUNT_USERNAME_MIN_LENGTH = 4
 ACCOUNT_UNIQUE_EMAIL = True

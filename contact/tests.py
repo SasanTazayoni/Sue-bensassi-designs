@@ -275,7 +275,9 @@ class EditEnquiryViewTests(TestCase):
 
         # Check if the form renders back with errors
         self.assertEqual(response.status_code, 200)
-        self.assertFormError(response, 'form', 'email', 'This field is required.')
+        self.assertFormError(
+            response.context['form'], 'email', 'This field is required.'
+        )
 
         # Refresh the enquiry object from the database and ensure it's not changed
         self.enquiry.refresh_from_db()
