@@ -160,6 +160,20 @@ class TestContactView(TestCase):
         self.assertIsNotNone(enquiry.user_profile)
         self.assertEqual(enquiry.user_profile.user, user)
 
+    def test_enquiry_from_user_without_profile_is_linked(self):
+        """ Older accounts with no profile still see their enquiries. """
+        user = get_user_model().objects.create_user(
+            username='olduser', password='testpass')
+        UserProfile.objects.filter(user=user).delete()
+        self.client.login(username='olduser', password='testpass')
+
+        self.client.post(reverse('contact'), {
+            'name': 'Old User', 'email': 'old@example.com',
+            'message': 'Hello.'})
+
+        self.assertEqual(Enquiry.objects.get().user_profile,
+                         UserProfile.objects.get(user=user))
+
     def test_invalid_form_submission(self):
         """ An invalid email (other fields filled in) is rejected. """
         response = self.client.post(reverse('contact'), {

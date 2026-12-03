@@ -21,6 +21,7 @@ from django.urls import reverse
 from checkout.models import Order
 from checkout.services import get_or_create_order
 from products.models import Product
+from profiles.models import UserProfile
 
 PID = 'pi_test123'
 CLIENT_SECRET = f'{PID}_secret_abc'
@@ -346,6 +347,20 @@ class PlaceOrderTests(PaymentTestCase):
         self.assertEqual(user.userprofile.default_postcode, 'TE1 1ST')
 
     @patch('stripe.PaymentIntent.retrieve')
+    def test_order_by_user_without_profile_is_linked_to_new_profile(
+            self, retrieve):
+        user = User.objects.create_user('old', 'o@example.com', 'pw')
+        UserProfile.objects.filter(user=user).delete()
+        self.client.force_login(user)
+        self.set_session(cart=self.cart, checkout_pid=PID)
+        retrieve.return_value = make_intent(cart=self.cart)
+
+        self.place_order()
+
+        self.assertEqual(Order.objects.get().user_profile,
+                         UserProfile.objects.get(user=user))
+
+    @patch('stripe.PaymentIntent.retrieve')
     def test_unticked_save_info_leaves_profile(self, retrieve):
         user = User.objects.create_user('shopper', 's@example.com', 'pw')
         self.client.force_login(user)
@@ -537,6 +552,21 @@ class WebhookTests(PaymentTestCase):
 
         user.userprofile.refresh_from_db()
         self.assertEqual(user.userprofile.default_postcode, 'TE1 1ST')
+
+    @patch('stripe.PaymentIntent.retrieve')
+    @patch('stripe.Webhook.construct_event')
+    def test_user_without_profile_gets_one(self, construct, retrieve):
+        user = User.objects.create_user('old', 'o@example.com', 'pw')
+        UserProfile.objects.filter(user=user).delete()
+        construct.return_value = self.succeeded_event(
+            cart=self.cart, save_info='true', user_id=str(user.pk))
+        retrieve.return_value = make_intent(cart=self.cart, with_charge=True)
+
+        self.post_webhook()
+
+        profile = UserProfile.objects.get(user=user)
+        self.assertEqual(Order.objects.get().user_profile, profile)
+        self.assertEqual(profile.default_postcode, 'TE1 1ST')
 
     @patch('stripe.PaymentIntent.retrieve')
     @patch('stripe.Webhook.construct_event')

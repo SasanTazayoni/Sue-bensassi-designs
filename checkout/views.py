@@ -54,7 +54,7 @@ RECENT_ORDERS_KEY = 'recent_orders'
 def _user_profile(request):
     if not request.user.is_authenticated:
         return None
-    return UserProfile.objects.filter(user=request.user).first()
+    return UserProfile.for_user(request.user)
 
 
 @require_POST

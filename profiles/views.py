@@ -11,7 +11,7 @@ from checkout.models import Order
 def profile(request):
     """ Display the user's profile. """
 
-    user_profile = get_object_or_404(UserProfile, user=request.user)
+    user_profile = UserProfile.for_user(request.user)
 
     if request.method == 'POST':
         form = UserProfileForm(request.POST, instance=user_profile)

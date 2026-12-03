@@ -57,7 +57,7 @@ def contact(request):
             message = form.cleaned_data['message']
 
             user_profile = (
-                UserProfile.objects.filter(user=request.user).first()
+                UserProfile.for_user(request.user)
                 if request.user.is_authenticated else None
             )
             Enquiry.objects.create(

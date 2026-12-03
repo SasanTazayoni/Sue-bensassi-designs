@@ -29,12 +29,24 @@ class UserProfile(models.Model):
     def __str__(self):
         return self.user.username
 
+    @classmethod
+    def for_user(cls, user):
+        """
+        Return the user's profile, creating it if it's missing (accounts
+        made before the profiles app, or by loaddata/createsuperuser
+        imports, have none).
+        """
+        return cls.objects.get_or_create(user=user)[0]
+
 
 @receiver(post_save, sender=User)
-def create_or_update_user_profile(sender, instance, created, **kwargs):
-    """ Create/update the user profile. """
+def create_user_profile(sender, instance, created, **kwargs):
+    """
+    Give each new user a profile. Only on create: the old version also
+    re-saved the profile on every User save (including the last_login
+    update at each login), which was a wasted write and crashed logins
+    for users without a profile.
+    """
 
     if created:
-        UserProfile.objects.create(user=instance)
-    else:
-        instance.userprofile.save()
+        UserProfile.objects.get_or_create(user=instance)

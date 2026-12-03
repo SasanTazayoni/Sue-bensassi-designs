@@ -1,4 +1,6 @@
+from django.db import connection
 from django.test import TestCase, Client, RequestFactory
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.contrib.auth.models import User
 from django.contrib.messages import get_messages
@@ -70,6 +72,30 @@ class TestUserProfileModel(TestCase):
         user = User.objects.create_user('newuser', 'new@test.com', 'pass')
         self.assertTrue(UserProfile.objects.filter(user=user).exists())
 
+    def test_saving_existing_user_does_not_touch_profile(self):
+        """ Saving a user (e.g. last_login at each login) writes nothing to
+        the profile table. """
+        user = User.objects.create_user('saver', 's@test.com', 'pass')
+        with CaptureQueriesContext(connection) as queries:
+            user.save(update_fields=['last_login'])
+        self.assertFalse(
+            [q for q in queries if 'profiles_userprofile' in q['sql']])
+
+    def test_user_without_profile_can_log_in(self):
+        """ Older accounts with no profile used to crash on login. """
+        user = User.objects.create_user('old', 'old@test.com', 'pass')
+        UserProfile.objects.filter(user=user).delete()
+        self.assertTrue(
+            self.client.login(username='old', password='pass'))
+
+    def test_for_user_creates_missing_profile_once(self):
+        user = User.objects.create_user('lazy', 'l@test.com', 'pass')
+        UserProfile.objects.filter(user=user).delete()
+        profile = UserProfile.for_user(user)
+        self.assertEqual(profile.user, user)
+        self.assertEqual(UserProfile.for_user(user), profile)
+        self.assertEqual(UserProfile.objects.filter(user=user).count(), 1)
+
 
 class TestProfileView(TestCase):
     def setUp(self):
@@ -77,6 +103,15 @@ class TestProfileView(TestCase):
         self.user = User.objects.create_user('testuser', 'test@example.com', 'testpassword')
         self.user_profile, created = UserProfile.objects.get_or_create(user=self.user, defaults={'phone_number': '1234567890'})
         self.url = reverse('profile')
+
+
+    def test_profile_page_creates_missing_profile(self):
+        """ The profile page works (no 404) for an account with no profile. """
+        UserProfile.objects.filter(user=self.user).delete()
+        self.client.login(username='testuser', password='testpassword')
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(UserProfile.objects.filter(user=self.user).exists())
 
     def test_profile_view_authenticated_user(self):
         """

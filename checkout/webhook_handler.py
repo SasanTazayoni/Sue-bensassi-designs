@@ -2,6 +2,7 @@ import logging
 
 import stripe
 from django.conf import settings
+from django.contrib.auth.models import User
 from django.http import HttpResponse
 
 from profiles.models import UserProfile
@@ -67,10 +68,11 @@ class StripeWH_Handler:
 
         metadata = intent.get('metadata') or {}
         user_id = metadata.get('user_id')
-        profile = (
-            UserProfile.objects.filter(user_id=user_id).first()
+        user = (
+            User.objects.filter(pk=user_id).first()
             if user_id and str(user_id).isdigit() else None
         )
+        profile = UserProfile.for_user(user) if user else None
 
         try:
             order, created = get_or_create_order(
