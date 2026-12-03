@@ -9,6 +9,16 @@ class Order(models.Model):
 
     class Meta:
         ordering = ['-date']
+        constraints = [
+            # One order per Stripe payment: the checkout POST and the webhook
+            # can both try to create it, but only one row can exist. Blank
+            # (e.g. orders added by hand in the admin) is allowed to repeat.
+            models.UniqueConstraint(
+                fields=['stripe_pid'],
+                condition=~models.Q(stripe_pid=''),
+                name='unique_order_stripe_pid',
+            ),
+        ]
 
     order_number = models.CharField(max_length=32, null=False, editable=False, db_index=True)
     user_profile = models.ForeignKey(

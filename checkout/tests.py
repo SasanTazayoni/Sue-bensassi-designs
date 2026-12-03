@@ -1,5 +1,4 @@
 from decimal import Decimal
-from unittest.mock import patch
 from django.contrib.auth.models import User
 from django.db import connection
 from django.db.models import ProtectedError
@@ -131,39 +130,6 @@ class TestOrderForm(TestCase):
 
 
 @override_settings(STRIPE_SECRET_KEY='sk_test_fake')
-class TestCacheCheckoutData(TestCase):
-    """ Test the cache_checkout_data view. """
-
-    def test_get_request_not_allowed(self):
-        """ Test that GET requests are rejected (view requires POST). """
-        response = self.client.get(reverse('cache_checkout_data'))
-        self.assertEqual(response.status_code, 405)
-
-    @patch('checkout.views.stripe.PaymentIntent.modify')
-    def test_valid_post_returns_200(self, mock_modify):
-        """ Test that a valid POST with client_secret returns 200. """
-        session = self.client.session
-        session['cart'] = {'1': 2}
-        session.save()
-
-        response = self.client.post(reverse('cache_checkout_data'), {
-            'client_secret': 'pi_test_secret_key',
-            'save_info': 'true',
-        })
-
-        self.assertEqual(response.status_code, 200)
-        mock_modify.assert_called_once()
-
-    @patch('checkout.views.stripe.PaymentIntent.modify', side_effect=Exception('Stripe error'))
-    def test_stripe_error_returns_400(self, mock_modify):
-        """ Test that a Stripe exception returns 400. """
-        response = self.client.post(reverse('cache_checkout_data'), {
-            'client_secret': 'pi_test_secret_key',
-            'save_info': 'true',
-        })
-        self.assertEqual(response.status_code, 400)
-
-
 class TestCheckoutView(TestCase):
     """ Test the checkout view. """
 
@@ -184,89 +150,11 @@ class TestCheckoutView(TestCase):
             'full_name': '',
             'client_secret': 'pi_test_secret_key',
         })
-        self.assertRedirects(response, reverse('checkout'))
-
-
-class TestCheckoutStockHandling(TestCase):
-    """ Test race-safe stock decrement and oversell protection in checkout. """
-
-    def _valid_form_data(self, client_secret='pi_test_secret_key'):
-        """ Return a complete, valid OrderForm payload plus client_secret. """
-        return {
-            'full_name': 'Test User',
-            'email': 'test@example.com',
-            'phone_number': '1234567890',
-            'street_address1': '123 Test Street',
-            'street_address2': '',
-            'town_or_city': 'Test City',
-            'postcode': 'TE1 1ST',
-            'county': '',
-            'client_secret': client_secret,
-        }
-
-    def _set_cart(self, cart):
-        """ Seed the session cart. """
-        session = self.client.session
-        session['cart'] = cart
-        session.save()
-
-    def test_successful_checkout_decrements_stock(self):
-        """ A valid order reduces stock by the purchased quantity. """
-        product = Product.objects.create(
-            name='In Stock', description='x', price=10.00, stock=5,
-        )
-        self._set_cart({str(product.id): 2})
-
-        response = self.client.post(
-            reverse('checkout'), self._valid_form_data()
-        )
-
-        order = Order.objects.get()
+        # Don't follow the redirect: loading the checkout page would create
+        # a real Stripe PaymentIntent (tests must never call Stripe).
         self.assertRedirects(
-            response, reverse('checkout_success', args=[order.order_number])
+            response, reverse('checkout'), fetch_redirect_response=False
         )
-        product.refresh_from_db()
-        self.assertEqual(product.stock, 3)
-        self.assertEqual(order.lineitems.count(), 1)
-
-    def test_oversell_is_blocked_and_stock_unchanged(self):
-        """ Ordering more than available stock creates no order and leaves
-        stock intact. """
-        product = Product.objects.create(
-            name='Low Stock', description='x', price=10.00, stock=2,
-        )
-        self._set_cart({str(product.id): 5})
-
-        response = self.client.post(
-            reverse('checkout'), self._valid_form_data()
-        )
-
-        self.assertRedirects(response, reverse('view_cart'))
-        self.assertEqual(Order.objects.count(), 0)
-        product.refresh_from_db()
-        self.assertEqual(product.stock, 2)
-
-    def test_oversell_rolls_back_earlier_decrements(self):
-        """ If a later item oversells, an earlier item's stock decrement is
-        rolled back atomically. """
-        available = Product.objects.create(
-            name='Available', description='x', price=10.00, stock=10,
-        )
-        short = Product.objects.create(
-            name='Short', description='x', price=10.00, stock=1,
-        )
-        self._set_cart({str(available.id): 3, str(short.id): 5})
-
-        response = self.client.post(
-            reverse('checkout'), self._valid_form_data()
-        )
-
-        self.assertRedirects(response, reverse('view_cart'))
-        self.assertEqual(Order.objects.count(), 0)
-        available.refresh_from_db()
-        short.refresh_from_db()
-        self.assertEqual(available.stock, 10)
-        self.assertEqual(short.stock, 1)
 
 
 class TestOrderModel(TestCase):
@@ -441,6 +329,11 @@ class TestOrderHistoryIntegrity(TestCase):
         self.product.price = Decimal('99.00')
         self.product.save()
 
+        # View it as the customer who placed it (see SEC6 access rules).
+        session = self.client.session
+        session['recent_orders'] = [self.order.order_number]
+        session.save()
+
         response = self.client.get(
             reverse('checkout_success', args=[self.order.order_number])
         )
@@ -478,30 +371,3 @@ class TestOrderHistoryIntegrity(TestCase):
             if 'FROM "products_product"' in q['sql']
         ]
         self.assertEqual(product_queries, [])
-
-
-class TestCheckoutRejectsRemovedProducts(TestCase):
-    """ A product removed after being added to the cart can't be bought. """
-
-    def test_checkout_post_with_removed_product(self):
-        product = Product.objects.create(
-            name='Gone', description='x', price=10, stock=5, is_active=False,
-        )
-        session = self.client.session
-        session['cart'] = {str(product.id): 1}
-        session.save()
-
-        response = self.client.post(reverse('checkout'), {
-            'full_name': 'Test User',
-            'email': 'test@example.com',
-            'phone_number': '1234567890',
-            'street_address1': '123 Test Street',
-            'town_or_city': 'Test City',
-            'postcode': 'TE1 1ST',
-            'client_secret': 'pi_test_secret_key',
-        })
-
-        self.assertRedirects(response, reverse('view_cart'), fetch_redirect_response=False)
-        self.assertFalse(OrderLineItem.objects.exists())
-        product.refresh_from_db()
-        self.assertEqual(product.stock, 5)

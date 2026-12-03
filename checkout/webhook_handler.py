@@ -1,16 +1,31 @@
-from django.http import HttpResponse
-from django.db import transaction
-from django.db.models import F
-from django.core.mail import send_mail
-from django.template.loader import render_to_string
-from django.conf import settings
-from .models import Order, OrderLineItem
-from .exceptions import InsufficientStock
-from products.models import Product
-from profiles.models import UserProfile
+import logging
+
 import stripe
-import json
-import time
+from django.conf import settings
+from django.http import HttpResponse
+
+from profiles.models import UserProfile
+from .models import Order
+from .services import CartError, alert_owner, get_or_create_order
+
+logger = logging.getLogger(__name__)
+
+
+def _order_details_from_intent(intent, charge):
+    """ Order fields from the shipping/billing details Stripe holds. """
+    shipping = intent.get('shipping') or {}
+    address = shipping.get('address') or {}
+    billing = (charge or {}).get('billing_details') or {}
+    return {
+        'full_name': shipping.get('name') or billing.get('name') or '',
+        'email': billing.get('email') or '',
+        'phone_number': shipping.get('phone') or billing.get('phone') or '',
+        'postcode': address.get('postal_code') or '',
+        'town_or_city': address.get('city') or '',
+        'street_address1': address.get('line1') or '',
+        'street_address2': address.get('line2') or None,
+        'county': address.get('state') or None,
+    }
 
 
 class StripeWH_Handler:
@@ -19,50 +34,8 @@ class StripeWH_Handler:
     def __init__(self, request):
         self.request = request
 
-    def _send_confirmation_email(self, order):
-        """ Send the user a confirmation email. """
-
-        cust_email = order.email
-        subject = render_to_string(
-            'checkout/confirmation_emails/confirmation_email_subject.txt',
-            {'order': order}
-        )
-        body = render_to_string(
-            'checkout/confirmation_emails/confirmation_email_body.txt',
-            {'order': order, 'contact_email': settings.DEFAULT_FROM_EMAIL}
-        )
-
-        send_mail(
-            subject,
-            body,
-            settings.DEFAULT_FROM_EMAIL,
-            [cust_email]
-        )
-
-    def _send_purchase_notification(self, order):
-        """ Send the store owner a purchase notification email. """
-
-        owner_email = settings.TEMP_EMAIL
-        subject = render_to_string(
-            'checkout/confirmation_emails/purchase_notification_subject.txt',
-            {'order': order}
-        )
-        body = render_to_string(
-            'checkout/confirmation_emails/purchase_notification_body.txt',
-            {'order': order, 'contact_email': settings.DEFAULT_FROM_EMAIL}
-        )
-
-        send_mail(
-            subject,
-            body,
-            settings.DEFAULT_FROM_EMAIL,
-            [owner_email]
-        )
-
     def handle_event(self, event):
-        """
-        Handle a generic/unknown/unexpected webhook event.
-        """
+        """ Handle a generic/unknown/unexpected webhook event. """
 
         return HttpResponse(
             content=f'Unhandled webhook received: {event["type"]}',
@@ -70,125 +43,66 @@ class StripeWH_Handler:
 
     def handle_payment_intent_succeeded(self, event):
         """
-        Handle the payment_intent.succeeded webhook from Stripe.
+        Make sure a paid order exists. Usually the browser's checkout POST
+        has already created it; if not (closed tab, lost connection), create
+        it here from the same PaymentIntent. Never creates it twice.
         """
 
         intent = event.data.object
         pid = intent.id
-        cart = intent.metadata.cart
-        save_info = intent.metadata.save_info
 
-        # Get the Charge object via PaymentIntent expansion
-        payment_intent = stripe.PaymentIntent.retrieve(
-            pid, expand=['latest_charge']
-        )
-        stripe_charge = payment_intent.latest_charge
-
-        billing_details = stripe_charge.billing_details
-        shipping_details = intent.shipping
-        grand_total = round(stripe_charge.amount / 100, 2)
-
-        # Clean data in the shipping details
-        for field, value in shipping_details.address.items():
-            if value == "":
-                shipping_details.address[field] = None
-
-        profile = None
-        username = intent.metadata.username
-        if username != 'AnonymousUser':
-            try:
-                profile = UserProfile.objects.get(user__username=username)
-            except UserProfile.DoesNotExist:
-                profile = None
-            if save_info:
-                profile.default_phone_number = shipping_details.phone
-                profile.default_postcode = shipping_details.address.postal_code
-                profile.default_town_or_city = shipping_details.address.city
-                profile.default_street_address1 = (
-                    shipping_details.address.line1
-                )
-                profile.default_street_address2 = (
-                    shipping_details.address.line2
-                )
-                profile.default_county = shipping_details.address.state
-                profile.save()
-
-        order_exists = False
-        attempt = 1
-        while attempt <= 5:
-            try:
-                order = Order.objects.get(
-                    full_name__iexact=shipping_details.name,
-                    email__iexact=billing_details.email,
-                    phone_number__iexact=shipping_details.phone,
-                    postcode__iexact=shipping_details.address.postal_code,
-                    town_or_city__iexact=shipping_details.address.city,
-                    street_address1__iexact=shipping_details.address.line1,
-                    street_address2__iexact=shipping_details.address.line2,
-                    county__iexact=shipping_details.address.state,
-                    grand_total=grand_total,
-                    original_cart=cart,
-                    stripe_pid=pid,
-                )
-                order_exists = True
-                break
-            except Order.DoesNotExist:
-                attempt += 1
-                time.sleep(1)
-        if order_exists:
-            self._send_confirmation_email(order)
-            self._send_purchase_notification(order)
+        if Order.objects.filter(stripe_pid=pid).exists():
             return HttpResponse(
-                content=f'Webhook received: {event["type"]} \
-                | SUCCESS: Verified order already in database',
+                content=f'Webhook received: {event["type"]} | order exists',
                 status=200)
-        else:
-            try:
-                with transaction.atomic():
-                    order = Order.objects.create(
-                        full_name=shipping_details.name,
-                        user_profile=profile,
-                        email=billing_details.email,
-                        phone_number=shipping_details.phone,
-                        postcode=shipping_details.address.postal_code,
-                        town_or_city=shipping_details.address.city,
-                        street_address1=shipping_details.address.line1,
-                        street_address2=shipping_details.address.line2,
-                        county=shipping_details.address.state,
-                        original_cart=cart,
-                        stripe_pid=pid,
-                    )
-                    for item_id, item_data in json.loads(cart).items():
-                        product = Product.objects.get(id=item_id)
-                        updated = Product.objects.filter(
-                            id=item_id, stock__gte=item_data
-                        ).update(stock=F('stock') - item_data)
-                        if not updated:
-                            raise InsufficientStock(product)
-                        OrderLineItem.objects.create(
-                            order=order,
-                            product=product,
-                            quantity=item_data,
-                        )
-            except InsufficientStock:
-                return HttpResponse(
-                    content=f'Webhook received: {event["type"]} | ERROR: Insufficient stock',
-                    status=500)
-            except Exception:
-                return HttpResponse(
-                    content=f'Webhook received: {event["type"]} | ERROR: Order creation failed',
-                    status=500)
-        self._send_confirmation_email(order)
-        self._send_purchase_notification(order)
+
+        try:
+            stripe.api_key = settings.STRIPE_SECRET_KEY
+            charge = stripe.PaymentIntent.retrieve(
+                pid, expand=['latest_charge']
+            ).latest_charge
+        except stripe.error.StripeError:
+            logger.exception('Webhook could not retrieve charge for %s', pid)
+            return HttpResponse(status=500)  # Stripe will retry
+
+        metadata = intent.get('metadata') or {}
+        user_id = metadata.get('user_id')
+        profile = (
+            UserProfile.objects.filter(user_id=user_id).first()
+            if user_id and str(user_id).isdigit() else None
+        )
+
+        try:
+            order, created = get_or_create_order(
+                intent,
+                _order_details_from_intent(intent, charge),
+                user_profile=profile,
+                save_info=metadata.get('save_info') == 'true',
+            )
+        except CartError:
+            # Retrying can't fix this, so alert a human and acknowledge.
+            alert_owner(
+                'Paid order could not be created',
+                f'PaymentIntent {pid} succeeded (£{intent.amount / 100:.2f}) '
+                'but has no usable cart in its metadata. Contact the '
+                'customer via the Stripe dashboard and create the order '
+                'manually or refund it.',
+            )
+            return HttpResponse(
+                content=f'Webhook received: {event["type"]} | no cart',
+                status=200)
+        except Exception:  # pylint: disable=broad-exception-caught  # logged; Stripe retries on 500
+            logger.exception('Webhook could not create order for %s', pid)
+            return HttpResponse(status=500)
+
+        outcome = 'created order' if created else 'order exists'
         return HttpResponse(
-            content=f'Webhook received: {event["type"]} \
-            | SUCCESS: Created order in webhook',
+            content=f'Webhook received: {event["type"]} | {outcome} '
+                    f'{order.order_number}',
             status=200)
 
     def handle_payment_intent_payment_failed(self, event):
-        """
-        Handle the payment_intent.payment_failed webhook from Stripe.
-        """
+        """ Handle the payment_intent.payment_failed webhook from Stripe. """
 
         return HttpResponse(
             content=f'Webhook received: {event["type"]}',

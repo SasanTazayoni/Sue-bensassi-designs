@@ -13,7 +13,11 @@ Shipping Address:
 {{ order.town_or_city }}, {{ order.postcode }}
 
 Customer Phone Number: {{ order.phone_number }}
-
+{% if stock_problems %}
+ACTION NEEDED - this order has been paid for but stock ran out before it was recorded:
+{% for problem in stock_problems %}- {{ problem }}
+{% endfor %}The affected products' stock has been set to 0. Please make the items, contact the customer about a delay, or refund them.
+{% endif %}
 Best regards,
 
 Sue Bensassi Designs Order Management System

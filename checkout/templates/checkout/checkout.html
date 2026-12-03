@@ -64,7 +64,7 @@
             <div class="col-12 col-lg-6">
                 <p class="text-center order-instructions">Please fill out the form below to complete your order</p>
                 <div class="card checkout-form mb-3">
-                    <form action="{% url 'checkout' %}" method="POST" id="payment-form">
+                    <form action="{% url 'checkout' %}" method="POST" id="payment-form" data-cache-url="{% url 'cache_checkout_data' %}">
                         {% csrf_token %}
                         <fieldset class="rounded px-2 mb-3">
                             <legend class="fieldset-label w-auto">Details</legend>

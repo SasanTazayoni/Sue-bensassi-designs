@@ -7,6 +7,7 @@ from django.shortcuts import (
 )
 from django.contrib import messages
 from django.utils.http import url_has_allowed_host_and_scheme
+from django.views.decorators.http import require_POST
 from products.models import Product
 from urllib.parse import urlencode
 
@@ -118,22 +119,23 @@ def adjust_cart(request, item_id):
     return redirect(reverse('view_cart'))
 
 
+@require_POST
 def remove_from_cart(request, item_id):
-    """ Remove the specified product from the cart. """
+    """
+    Remove the specified product from the cart. Works even if the product
+    no longer exists, so a stale cart entry can always be cleared.
+    """
 
-    try:
-        product = get_object_or_404(Product, pk=item_id)
-        cart = request.session.get('cart', {})
+    product = Product.objects.filter(pk=item_id).first() \
+        if str(item_id).isdigit() else None
+    name = product.name if product else 'That item'
+    cart = request.session.get('cart', {})
 
-        if item_id in cart:
-            del cart[item_id]
-            messages.info(request, f'{product.name} removed from your cart.')
-        else:
-            messages.error(request, f'{product.name} is not in your cart.')
+    if item_id in cart:
+        del cart[item_id]
+        messages.info(request, f'{name} removed from your cart.')
+    else:
+        messages.error(request, f'{name} is not in your cart.')
 
-        request.session['cart'] = cart
-        return HttpResponse(status=200)
-
-    except Exception as e:
-        messages.error(request, f'Error removing item: {e}')
-        return HttpResponse(status=500)
+    request.session['cart'] = cart
+    return HttpResponse(status=200)

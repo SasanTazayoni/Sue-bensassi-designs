@@ -8,8 +8,9 @@
 
 /* jshint esversion: 11, jquery: true */
 
-const stripePublicKey = $('#id_stripe_public_key').text().slice(1, -1);
-const clientSecret = $('#id_client_secret').text().slice(1, -1);
+// json_script output is JSON, so parse it (handles any escaped characters).
+const stripePublicKey = JSON.parse(document.getElementById('id_stripe_public_key').textContent);
+const clientSecret = JSON.parse(document.getElementById('id_client_secret').textContent);
 const stripe = Stripe(stripePublicKey);
 const elements = stripe.elements();
 
@@ -55,14 +56,17 @@ form.addEventListener('submit', function(e) {
     $('#payment-form').fadeToggle(100);
     $('#loading-overlay').fadeToggle(100);
 
-    const saveInfo = Boolean($('#id-save-info').attr('checked'));
+    // .is(':checked') reads the box's current state (.attr('checked') only
+    // read the initial HTML, so unticking it was ignored). Sent as the
+    // string "true"/"false"; the server only treats "true" as yes.
+    const saveInfo = $('#id-save-info').is(':checked') ? 'true' : 'false';
     const csrfToken = $('input[name="csrfmiddlewaretoken"]').val();
     const postData = {
         'csrfmiddlewaretoken': csrfToken,
         'client_secret': clientSecret,
         'save_info': saveInfo,
     };
-    const url = '/checkout/cache_checkout_data/';
+    const url = form.dataset.cacheUrl;
 
     $.post(url, postData).done(function() {
         stripe.confirmCardPayment(clientSecret, {
@@ -105,9 +109,10 @@ form.addEventListener('submit', function(e) {
                 card.update({ 'disabled': false });
                 $('#submit-button').attr('disabled', false);
             } else {
-                if (result.paymentIntent.status === 'succeeded') {
-                    form.submit();
-                }
+                // Let the server check the payment's status with Stripe and
+                // decide (it only creates the order if it succeeded), rather
+                // than leaving the spinner up for any other status.
+                form.submit();
             }
         });
     }).fail(function() {

@@ -1,10 +1,13 @@
-from django.contrib import messages
+import logging
+
 from django.conf import settings
 from django.core.mail import send_mail
 from django.http import JsonResponse
 from django.template.loader import render_to_string
 from django.views.decorators.http import require_POST
 from .models import NewsletterSubscription
+
+logger = logging.getLogger(__name__)
 
 
 @require_POST
@@ -25,19 +28,23 @@ def newsletter_subscribe(request):
         # email not already subscribed > proceed
         NewsletterSubscription.objects.create(email=email)
 
-        user_email = email
-        subject = render_to_string(
-            'newsletter/new_subscription_subject.txt')
-        body = render_to_string(
-            'newsletter/new_subscription_body.txt',
-            {'contact_email': settings.DEFAULT_FROM_EMAIL}
-        )
-        send_mail(
-            subject,
-            body,
-            settings.DEFAULT_FROM_EMAIL,
-            [user_email]
-        )
+        # The subscription is saved; a failed welcome email shouldn't turn
+        # that into an error for the subscriber.
+        try:
+            subject = render_to_string(
+                'newsletter/new_subscription_subject.txt').strip()
+            body = render_to_string(
+                'newsletter/new_subscription_body.txt',
+                {'contact_email': settings.DEFAULT_FROM_EMAIL}
+            )
+            send_mail(
+                subject,
+                body,
+                settings.DEFAULT_FROM_EMAIL,
+                [email]
+            )
+        except Exception:  # pylint: disable=broad-exception-caught  # mail failure is only logged
+            logger.exception('Could not send newsletter welcome email')
 
         return JsonResponse({
             "success": True,
