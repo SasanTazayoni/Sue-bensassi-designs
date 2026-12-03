@@ -66,3 +66,59 @@ class TestPrivacyPolicyView(TestCase):
         response = self.client.get(reverse('privacy_policy'))
         self.assertEqual(response.status_code, 200)
         self.assertTemplateUsed(response, 'core/privacy_policy.html')
+
+
+class TestErrorHandlers(TestCase):
+    """ T3: the custom 404 and 500 pages return the right status codes. """
+
+    def test_404_page_returns_404(self):
+        response = self.client.get('/this-page-does-not-exist/')
+        self.assertEqual(response.status_code, 404)
+        self.assertTemplateUsed(response, 'errors/404.html')
+
+    def test_500_page_returns_500(self):
+        from django.contrib.auth.models import AnonymousUser
+        from django.contrib.sessions.middleware import SessionMiddleware
+        from django.test import RequestFactory
+        from sue_bensassi_designs.views import handler500
+
+        request = RequestFactory().get('/')
+        SessionMiddleware(lambda r: None).process_request(request)
+        request.user = AnonymousUser()
+
+        response = handler500(request)
+
+        self.assertEqual(response.status_code, 500)
+        self.assertIn(b'Internal Server Error', response.content)
+
+
+class TestRateLimit(TestCase):
+    """ core.ratelimit: real client IP behind Heroku's router. """
+
+    def make_request(self, remote='10.1.2.3', forwarded=None):
+        from django.test import RequestFactory
+        extra = {'REMOTE_ADDR': remote}
+        if forwarded:
+            extra['HTTP_X_FORWARDED_FOR'] = forwarded
+        return RequestFactory().post('/', **extra)
+
+    def test_without_trusted_proxy_uses_remote_addr(self):
+        from core.ratelimit import client_ip
+        request = self.make_request(forwarded='198.51.100.7')
+        with self.settings(ALLAUTH_TRUSTED_PROXY_COUNT=0):
+            self.assertEqual(client_ip(request), '10.1.2.3')
+
+    def test_behind_heroku_uses_last_forwarded_address(self):
+        """ Earlier entries can be forged by the client; the last is Heroku's. """
+        from core.ratelimit import client_ip
+        request = self.make_request(forwarded='1.2.3.4, 198.51.100.7')
+        with self.settings(ALLAUTH_TRUSTED_PROXY_COUNT=1):
+            self.assertEqual(client_ip(request), '198.51.100.7')
+
+    def test_limit_counts_attempts_per_visitor(self):
+        from core.ratelimit import rate_limited
+        request = self.make_request(remote='203.0.113.5')
+        results = [rate_limited(request, 'test', 3, 60) for _ in range(5)]
+        self.assertEqual(results, [False, False, False, True, True])
+        other = self.make_request(remote='203.0.113.6')
+        self.assertFalse(rate_limited(other, 'test', 3, 60))

@@ -51,10 +51,13 @@ $("#newsletter-form").on("submit", function(event) {
                 );
             }
         },
-        error: function() {
+        error: function(xhr) {
+            // Show the server's message (e.g. the rate limit) if it sent one.
+            const message = (xhr.responseJSON && xhr.responseJSON.message) ||
+                'Error: Please try again.';
             $("#newsletter-errors").html(
                 `<div class="alert alert-danger alert-dismissible fade show" role="alert">
-                    Error: Please try again.
+                    ${$('<div>').text(message).html()}
                     <button type="button" class="close" data-dismiss="alert" aria-label="Close">
                         <span aria-hidden="true">&times;</span>
                     </button>

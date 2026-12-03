@@ -267,9 +267,10 @@ class EditEnquiryViewTests(TestCase):
         # Refresh the enquiry object from the database
         self.enquiry.refresh_from_db()
 
-        # Check if the enquiry object is updated correctly
+        # Name and message are updated; the email can't be changed (it is
+        # locked in the form, and a posted value is ignored).
         self.assertEqual(self.enquiry.name, updated_data['name'])
-        self.assertEqual(self.enquiry.email, updated_data['email'])
+        self.assertEqual(self.enquiry.email, 'test@example.com')
         self.assertEqual(self.enquiry.message, updated_data['message'])
 
     def test_invalid_post_edit_enquiry(self):
@@ -277,23 +278,24 @@ class EditEnquiryViewTests(TestCase):
         # Prepare POST data with invalid information (missing required field)
         invalid_data = {
             'name': 'Updated Name',
-            'email': '',  # Invalid email
-            'message': 'This is an updated message.',
+            'email': 'test@example.com',
+            'message': '',  # required
         }
 
         # Issue a POST request with invalid data
         response = self.client.post(reverse('edit_enquiry', args=[self.enquiry.id]), invalid_data)
 
-        # Check if the form renders back with errors
+        # The form renders back with the error and an error message
         self.assertEqual(response.status_code, 200)
         self.assertFormError(
-            response.context['form'], 'email', 'This field is required.'
+            response.context['form'], 'message', 'This field is required.'
         )
+        self.assertContains(response, 'The form data you entered was invalid.')
 
         # Refresh the enquiry object from the database and ensure it's not changed
         self.enquiry.refresh_from_db()
         self.assertNotEqual(self.enquiry.name, invalid_data['name'])
-        self.assertNotEqual(self.enquiry.message, invalid_data['message'])
+        self.assertEqual(self.enquiry.message, 'This is a test enquiry.')
 
 
     def test_get_edit_enquiry_email_readonly(self):
@@ -355,3 +357,67 @@ class DeleteEnquiryViewTests(TestCase):
         messages = list(get_messages(response.wsgi_request))
         self.assertEqual(len(messages), 1)
         self.assertEqual(str(messages[0]), 'Enquiry deleted successfully.')
+
+
+class ContactProtectionTests(TestCase):
+    """ Rate limiting, locked email and POST-only delete (SEC8, COR4, COR12). """
+
+    def setUp(self):
+        self.form = {'name': 'Visitor', 'email': 'visitor@example.com',
+                     'message': 'Hello there.'}
+
+    def test_rate_limit_after_five_enquiries(self):
+        for _ in range(5):
+            self.client.post(reverse('contact'), self.form, REMOTE_ADDR='203.0.113.9')
+        response = self.client.post(reverse('contact'), self.form, REMOTE_ADDR='203.0.113.9')
+
+        self.assertRedirects(response, reverse('contact'), fetch_redirect_response=False)
+        self.assertEqual(Enquiry.objects.count(), 5)
+        self.assertEqual(len(mail.outbox), 5)
+
+    def test_logged_in_user_cannot_change_their_email(self):
+        user = get_user_model().objects.create_user(
+            username='member', password='pw', email='member@example.com')
+        self.client.force_login(user)
+
+        self.client.post(reverse('contact'), dict(self.form, email='forged@example.com'))
+
+        self.assertEqual(Enquiry.objects.get().email, 'member@example.com')
+
+    def test_mail_failure_keeps_enquiry_and_shows_success(self):
+        """ The enquiry is saved, so the visitor shouldn't be told to resend. """
+        from unittest.mock import patch
+        import smtplib
+        with patch('contact.views.send_mail',
+                   side_effect=smtplib.SMTPException('mail down')), \
+                self.assertLogs('contact.views', level='ERROR'):
+            response = self.client.post(reverse('contact'), self.form)
+        self.assertRedirects(response, reverse('contact_success'))
+        self.assertEqual(Enquiry.objects.count(), 1)
+
+    def test_delete_enquiry_get_is_not_allowed(self):
+        """ GET used to crash with a missing template (500). """
+        user = get_user_model().objects.create_user(username='member', password='pw')
+        enquiry = Enquiry.objects.create(
+            name='M', email='m@example.com', message='Hi',
+            user_profile=user.userprofile)
+        self.client.force_login(user)
+
+        response = self.client.get(reverse('delete_enquiry', args=[enquiry.id]))
+
+        self.assertEqual(response.status_code, 405)
+        self.assertTrue(Enquiry.objects.filter(pk=enquiry.pk).exists())
+
+    def test_edit_enquiry_shows_success_message(self):
+        user = get_user_model().objects.create_user(username='member', password='pw')
+        enquiry = Enquiry.objects.create(
+            name='M', email='m@example.com', message='Hi',
+            user_profile=user.userprofile)
+        self.client.force_login(user)
+
+        response = self.client.post(
+            reverse('edit_enquiry', args=[enquiry.id]),
+            {'name': 'M', 'email': 'm@example.com', 'message': 'Updated'})
+
+        messages = [str(m) for m in get_messages(response.wsgi_request)]
+        self.assertIn('Enquiry updated.', messages)

@@ -492,3 +492,29 @@ class AddToCartWithQueryParamsTest(TestCase):
 
         messages = list(get_messages(response.wsgi_request))
         self.assertIn('only', str(messages[0]))
+
+class RemoveFromCartEdgeCaseTests(TestCase):
+    """ T3: error paths for removing items. """
+
+    def test_item_whose_product_no_longer_exists_can_be_removed(self):
+        session = self.client.session
+        session['cart'] = {'999999': 2}
+        session.save()
+
+        response = self.client.post(reverse('remove_from_cart', args=['999999']))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(self.client.session['cart'], {})
+        messages = [str(m) for m in get_messages(response.wsgi_request)]
+        self.assertEqual(messages, ['That item removed from your cart.'])
+
+    def test_get_does_not_remove(self):
+        product = Product.objects.create(name='P', description='x', price=5, stock=1)
+        session = self.client.session
+        session['cart'] = {str(product.id): 1}
+        session.save()
+
+        response = self.client.get(reverse('remove_from_cart', args=[product.id]))
+
+        self.assertEqual(response.status_code, 405)
+        self.assertEqual(self.client.session['cart'], {str(product.id): 1})

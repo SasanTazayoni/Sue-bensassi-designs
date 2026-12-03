@@ -94,3 +94,56 @@ class TestNewsletterSubscribeView(TestCase):
             str(response.content, encoding='utf8'),
             {"success": False, "message": "This email is already subscribed."}
         )
+
+
+class TestNewsletterValidationAndLimits(TestCase):
+    """ Server-side validation and rate limiting (SEC8). """
+
+    def subscribe(self, email, ip='203.0.113.1'):
+        return self.client.post(
+            reverse('newsletter_subscribe'), {'email': email}, REMOTE_ADDR=ip
+        )
+
+    def test_invalid_email_rejected_on_the_server(self):
+        """ The JS check can be bypassed, so the server validates too. """
+        for bad in ['not-an-email', 'a@b', 'x' * 300 + '@example.com', '  ']:
+            with self.subTest(email=bad):
+                response = self.subscribe(bad)
+                self.assertFalse(response.json()['success'])
+        self.assertEqual(NewsletterSubscription.objects.count(), 0)
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_duplicate_check_ignores_case_and_spaces(self):
+        self.subscribe('reader@example.com')
+        response = self.subscribe('  Reader@Example.COM ')
+        self.assertEqual(response.json()['message'], 'This email is already subscribed.')
+        self.assertEqual(NewsletterSubscription.objects.count(), 1)
+        self.assertEqual(len(mail.outbox), 1)
+
+    def test_rate_limit_after_five_attempts(self):
+        for i in range(5):
+            self.assertEqual(self.subscribe(f'person{i}@example.com').status_code, 200)
+        response = self.subscribe('person6@example.com')
+
+        self.assertEqual(response.status_code, 429)
+        self.assertFalse(response.json()['success'])
+        self.assertEqual(NewsletterSubscription.objects.count(), 5)
+        self.assertEqual(len(mail.outbox), 5)
+
+    def test_rate_limit_is_per_visitor(self):
+        for i in range(5):
+            self.subscribe(f'person{i}@example.com', ip='203.0.113.1')
+        response = self.subscribe('other@example.com', ip='203.0.113.2')
+        self.assertEqual(response.status_code, 200)
+
+    def test_welcome_email_failure_still_subscribes(self):
+        """ The subscription is kept and the visitor sees success. """
+        from unittest.mock import patch
+        import smtplib
+        with patch('newsletter.views.send_mail',
+                   side_effect=smtplib.SMTPException('mail down')), \
+                self.assertLogs('newsletter.views', level='ERROR'):
+            response = self.subscribe('reader@example.com')
+        self.assertTrue(response.json()['success'])
+        self.assertTrue(NewsletterSubscription.objects.filter(
+            email='reader@example.com').exists())

@@ -15,7 +15,7 @@ def handler404(request, exception):
     return render(request, 'errors/404.html', context=context, status=404)
 
 
-def handler500(request):  # pragma: no cover
+def handler500(request):
     """ Error Handler 500 - Internal server error. """
 
     return render(request, "errors/500.html", status=500)

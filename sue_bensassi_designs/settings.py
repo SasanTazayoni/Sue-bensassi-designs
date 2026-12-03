@@ -92,6 +92,21 @@ if not DEBUG:
     # Start with one hour; raise to 31536000 (one year) once HTTPS has
     # been confirmed working in production.
     SECURE_HSTS_SECONDS = 3600
+    # Heroku's router appends the visitor's real IP as the LAST entry of
+    # X-Forwarded-For. Without this, every visitor appears to have the
+    # router's IP, so rate limits (allauth's and core.ratelimit's) would
+    # treat all customers as one person.
+    ALLAUTH_TRUSTED_PROXY_COUNT = 1
+
+# Cache in the database so rate-limit counters are shared by all gunicorn
+# workers and survive restarts (the default in-memory cache is per process).
+# The table is created by core/migrations/0001_create_cache_table.py.
+CACHES = {
+    'default': {
+        'BACKEND': 'django.core.cache.backends.db.DatabaseCache',
+        'LOCATION': 'django_cache',
+    }
+}
 
 # Application definition
 
