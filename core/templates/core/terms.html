@@ -82,10 +82,7 @@
                         <a href="{% url 'contact' %}">contact page</a> before sending any items back. Returns should
                         be sent to:</p>
                     <address class="ms-3 mb-3">
-                        Sue Bensassi Designs<br>
-                        14 North Pole Road<br>
-                        London<br>
-                        W10 6QH
+                        {% for line in contact_address %}{{ line }}{% if not forloop.last %}<br>{% endif %}{% endfor %}
                     </address>
                     <p>We recommend using a tracked postal service for all returns, as we cannot be held responsible
                         for items lost in transit.</p>

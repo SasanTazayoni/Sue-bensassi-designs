@@ -166,7 +166,7 @@ class LoginTest(TestCase):
             'password': 'wrong-password',
         })
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'Invalid username or password')
+        self.assertContains(response, 'Invalid email or password')
 
 
 class PasswordResetFlowTest(TestCase):

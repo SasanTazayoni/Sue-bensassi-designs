@@ -24,6 +24,10 @@
 
                 <section class="mb-5">
                     <h2 class="h4 mb-3">Contact Details</h2>
+                    <p>Sue Bensassi Designs is responsible for your personal information
+                        (the "data controller").</p>
+                    <p><strong>Address:</strong>
+                        {% for line in contact_address %}{{ line }}{% if not forloop.last %}, {% endif %}{% endfor %}</p>
                     <p><strong>Telephone:</strong> {{ contact_phone }}</p>
                     <p>You can also reach us via our <a href="{% url 'contact' %}">contact page</a>.</p>
                 </section>
@@ -71,8 +75,9 @@
                     <h3 class="h5 mt-4 mb-2">To keep the website secure</h3>
                     <ul>
                         <li>IP address — when you use our contact form, newsletter sign-up or account
-                            pages, we keep your IP address for up to one hour to limit repeated
-                            submissions and protect against spam and abuse.</li>
+                            pages (logging in, signing up or resetting a password), we keep your IP address
+                            for about an hour to limit repeated attempts and protect against spam and abuse.
+                            It is then deleted automatically.</li>
                     </ul>
                 </section>
 
@@ -135,7 +140,7 @@
                         <li><strong>Enquiries and correspondence:</strong> 2 years from the date of last
                             contact.</li>
                         <li><strong>Newsletter email address:</strong> until you ask us to remove you.</li>
-                        <li><strong>IP addresses (website security):</strong> up to one hour.</li>
+                        <li><strong>IP addresses (website security):</strong> about an hour, then deleted automatically.</li>
                     </ul>
                 </section>
 

@@ -142,6 +142,7 @@ MIDDLEWARE = [
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'allauth.account.middleware.AccountMiddleware',
+    'core.middleware.ExpiredCacheCleanupMiddleware',
 ]
 
 ROOT_URLCONF = 'sue_bensassi_designs.urls'
@@ -184,8 +185,14 @@ AUTHENTICATION_BACKENDS = (
 
 SITE_ID = 1
 
-# Shown on the contact and privacy pages (core.context_processors).
+# Shown on the contact, privacy and terms pages (core.context_processors).
 CONTACT_PHONE = '07951775204'
+CONTACT_ADDRESS = [
+    'Sue Bensassi Designs',
+    '14 North Pole Road',
+    'London',
+    'W10 6QH',
+]
 
 if 'DEVELOPMENT' in os.environ:
     EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"

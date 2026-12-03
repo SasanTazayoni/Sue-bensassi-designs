@@ -17,13 +17,13 @@
                 {% csrf_token %}
                 <div class="form-field">
                     <label for="id_login">Email:</label>
-                    <input id="id_login" type="text" name="login" placeholder="Enter username">
+                    <input id="id_login" type="email" name="login" placeholder="Enter your email" autocomplete="email">
                 </div>
                 <div class="form-field">
                     <label for="id_password">Password:</label>
-                    <input id="id_password" type="password" name="password" placeholder="Enter password">
+                    <input id="id_password" type="password" name="password" placeholder="Enter password" autocomplete="current-password">
                     {% if form.errors %}
-                        <p class="error-text">Invalid username or password. Please try again.</p>
+                        <p class="error-text">Invalid email or password. Please try again.</p>
                     {% endif %}
                 </div>
                 <!-- Forgot password link -->
