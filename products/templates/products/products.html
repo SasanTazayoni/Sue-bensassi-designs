@@ -30,7 +30,7 @@
             <div class="col-10 offset-1">
                 <div class="row mt-1 mb-2">
                     <div class="col-12 col-md-6 order-md-first">
-                        <p class="text-muted mt-3 text-center text-md-left">
+                        <p class="text-muted mt-3 text-center text-md-start">
                             {% if search_term or current_categories or current_sorting != 'None_None' %}
                                 <span class="small"><a class="link" href="{% url 'products' %}">Back to Products</a> | </span>
                             {% endif %}
@@ -56,7 +56,7 @@
                             <div class="card-body">
                                 <p class="mb-0 card-text">{{ product.name }}</p>
                             </div>
-                            <div class="card-footer pt-0 text-left">
+                            <div class="card-footer pt-0 text-start">
                                 <div class="row">
                                     <div class="col">
                                         <!-- Price and Stock -->
@@ -67,7 +67,7 @@
                                         {% if request.user.is_superuser %}
                                             <small class="d-block text-center">
                                                 <a class="text-info update-link" href="{% url 'edit_product' product.id %}">Edit</a> | 
-                                                <a class="text-danger remove-link" href="#" data-toggle="modal" data-target="#deleteModal{{ product.id }}">Delete</a>
+                                                <a class="text-danger remove-link" href="#" data-bs-toggle="modal" data-bs-target="#deleteModal{{ product.id }}">Delete</a>
                                             </small>
                                         {% endif %}
                                         <!-- Add to Cart Button -->
@@ -106,7 +106,7 @@
                                                 <span>Yes</span>
                                             </button>
                                         </form>
-                                        <button type="button" class="button button-small btn-info px-2" data-dismiss="modal">
+                                        <button type="button" class="button button-small btn-info px-2" data-bs-dismiss="modal">
                                             <i></i><i></i>
                                             <span>No</span>
                                         </button>

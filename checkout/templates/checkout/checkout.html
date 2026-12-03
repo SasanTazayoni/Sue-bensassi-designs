@@ -24,9 +24,9 @@
                 <h2 class="text-center mb-3">Order Summary ({{ product_count }})</h2>
                 <div class="row">
                     <div class="col-9 col-lg-6">
-                        <strong class="pl-2 mb-1 mt-0">Item</strong>
+                        <strong class="ps-2 mb-1 mt-0">Item</strong>
                     </div>
-                    <div class="col-3 col-lg-6 text-right subtotal-large-screen">
+                    <div class="col-3 col-lg-6 text-end subtotal-large-screen">
                         <strong class="mb-1 mt-0">Subtotal</strong>
                     </div>
                 </div>
@@ -46,13 +46,13 @@
                             <p class="my-0 small text-muted">(Quantity: {{ item.quantity }})</p>
                             <p class="subtotal-small-screen">Subtotal: <strong>£{{ item.product.price | calc_subtotal:item.quantity }}</strong></p>
                         </div>
-                        <div class="col-3 col-md-3 text-right">
+                        <div class="col-3 col-md-3 text-end">
                             <p class="my-0 small text-muted subtotal-large-screen">£{{ item.product.price | calc_subtotal:item.quantity }}</p>
                         </div>
                     </div>
                     <hr class="divider">
                 {% endfor %}
-                <div class="row text-black text-right">
+                <div class="row text-end">
                     <div class="col-7 offset-2">
                         <p class="my-0">Grand Total:</p>
                     </div>
@@ -79,11 +79,11 @@
                             {{ order_form.town_or_city | as_crispy_field }}
                             {{ order_form.county | as_crispy_field }}
                             {{ order_form.postcode | as_crispy_field }}
-                            <div class="form-check form-check-inline mr-0">
+                            <div class="form-check form-check-inline me-0">
                                 {% if user.is_authenticated %}
                                     <label class="form-check-label" for="id-save-info">Save this delivery information to my
                                         profile</label>
-                                    <input class="form-check-input ml-2 mr-0" type="checkbox" id="id-save-info" name="save-info"
+                                    <input class="form-check-input ms-2 me-0" type="checkbox" id="id-save-info" name="save-info"
                                         checked>
                                 {% else %}
                                     <label class="form-check-label" for="id-save-info">
@@ -94,7 +94,7 @@
                             </div>
                         </fieldset>
                         <fieldset class="px-2 mt-3">
-                            <legend class="fieldset-label text-black w-auto">Payment</legend>
+                            <legend class="fieldset-label w-auto">Payment</legend>
                             <!-- A Stripe card element will go here -->
                             <div class="mb-3" id="card-element"></div>
                             <!-- Used to display form errors -->

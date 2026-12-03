@@ -1,27 +1,15 @@
-# Local secrets and environments
 env.py
 .venv/
 venv/
-
-# Python
 __pycache__/
 *.py[cod]
-
-# Local databases and uploads
 *.sqlite3
 media/
 
-# Build output (Heroku runs collectstatic on every deploy)
 staticfiles/
-
-# Test coverage
 .coverage
 htmlcov/
-
-# Tooling
 node_modules/
-
-# Left over from the Gitpod / Code Institute template
 core.Microsoft*
 core.mongo*
 core.python*

@@ -654,11 +654,14 @@ class TestProductForm(TestCase):
         })
         self.assertTrue(form.is_valid())
 
-    def test_fields_have_css_class(self):
-        """ Test that all fields have the rounded-5 CSS class. """
+    def test_fields_are_not_pill_shaped(self):
+        """
+        No field carries 'rounded-5': under Bootstrap 5 that class makes
+        pill-shaped inputs (it did nothing under Bootstrap 4).
+        """
         form = ProductForm()
         for field in form.fields:
-            self.assertIn(
+            self.assertNotIn(
                 'rounded-5',
                 form.fields[field].widget.attrs.get('class', '')
             )

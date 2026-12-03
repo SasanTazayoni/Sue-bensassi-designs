@@ -28,7 +28,7 @@
 
         {% if cart_items %}
             <!-- headers (hidden on mobile) -->
-            <div class="row d-none d-md-flex text-center font-weight-bold mb-5">
+            <div class="row d-none d-md-flex text-center fw-bold mb-5">
                 <div class="col-12 col-md-4">Product Info</div>
                 <div class="col-12 col-md-2">Price</div>
                 <div class="col-12 col-md-4">Quantity</div>
@@ -53,7 +53,7 @@
 
                     <!-- price -->
                     <div class="col-12 col-md-2 mt-3 d-flex align-items-center justify-content-start justify-content-md-center">
-                        <span class="d-inline-block d-md-none pr-3">Price (each):</span>
+                        <span class="d-inline-block d-md-none pe-3">Price (each):</span>
                         <strong>£{{ item.product.price }}</strong>
                     </div>
 
@@ -61,30 +61,26 @@
                     <div class="col-10 col-sm-8 col-md-4 mx-auto d-flex align-items-center justify-content-center order-4 order-md-3 quantity-input-group">
                         <form class="form update-form" action="{% url 'adjust_cart' item.item_id %}" method="POST" data-form>
                             {% csrf_token %}
-                            <div class="form-group my-3">
+                            <div class="my-3">
                                 <div class="input-group" data-quantity-stepper>
-                                    <div class="input-group-prepend">
-                                        <button type="button" class="button button-square btn-secondary" aria-label="Decrease quantity" data-decrement>
-                                            <i></i><i></i>
-                                            <span><i aria-hidden="true" class="fas fa-minus fa-sm"></i></span>
-                                        </button>
-                                    </div>
+                                    <button type="button" class="button button-square btn-secondary" aria-label="Decrease quantity" data-decrement>
+                                        <i></i><i></i>
+                                        <span><i aria-hidden="true" class="fas fa-minus fa-sm"></i></span>
+                                    </button>
                                     <input type="number" class="form-control form control-sm" name="quantity" value="{{ item.quantity }}" min="1" max="{{ item.product.stock }}" aria-label="Quantity for {{ item.product.name }}">
-                                    <div class="input-group-append">
-                                        <button type="button" class="button button-square btn-secondary" aria-label="Increase quantity" data-increment>
-                                            <i></i><i></i>
-                                            <span><i aria-hidden="true" class="fas fa-plus fa-sm"></i></span>
-                                        </button>
-                                    </div>
+                                    <button type="button" class="button button-square btn-secondary" aria-label="Increase quantity" data-increment>
+                                        <i></i><i></i>
+                                        <span><i aria-hidden="true" class="fas fa-plus fa-sm"></i></span>
+                                    </button>
                                 </div>
                             </div>
                             <div class="row d-flex justify-content-between">
                                 <!-- update -->
-                                <div class="col text-left">
+                                <div class="col text-start">
                                     <a href="#" role="button" class="update-link text-info" data-update><strong>Update</strong></a>
                                 </div>
                                 <!-- remove -->
-                                <div class="col text-right">
+                                <div class="col text-end">
                                     <a href="#" role="button" class="remove-link text-danger" data-remove-url="{% url 'remove_from_cart' item.item_id %}"><strong>Remove</strong></a>
                                 </div>
                             </div>
@@ -93,7 +89,7 @@
 
                     <!-- subtotal -->
                     <div class="col-12 col-md-2 d-flex align-items-center justify-content-start justify-content-md-center order-3 order-md-4">
-                        <span class="d-inline-block d-md-none pr-3">Subtotal:</span>
+                        <span class="d-inline-block d-md-none pe-3">Subtotal:</span>
                         <strong>£{{ item.product.price | calc_subtotal:item.quantity }}</strong>
                     </div>
                 </div>

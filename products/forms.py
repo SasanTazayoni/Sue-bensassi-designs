@@ -22,5 +22,6 @@ class ProductForm(forms.ModelForm):
         display_names = [(c.id, c.get_display_name()) for c in categories]
 
         self.fields['category'].choices = display_names
-        for field_name, field in self.fields.items():
-            field.widget.attrs['class'] = 'rounded-5'
+        # No extra CSS classes: crispy-forms adds Bootstrap's own field
+        # classes. (The old 'rounded-5' did nothing in Bootstrap 4 but makes
+        # pill-shaped fields in Bootstrap 5.)

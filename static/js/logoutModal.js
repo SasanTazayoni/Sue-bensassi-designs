@@ -1,4 +1,5 @@
-/* jshint esversion: 11, jquery: true */
+/* jshint esversion: 11 */
+/* globals bootstrap */
 
 // Every "Logout" link (desktop and mobile header) opens the confirmation
 // modal, which logs out with a POST. Without JavaScript the link still works:
@@ -6,6 +7,7 @@
 document.querySelectorAll('[data-logout-link]').forEach(link => {
     link.addEventListener('click', e => {
         e.preventDefault();
-        $('#logoutConfirmationModal').modal('show');
+        const modal = document.getElementById('logoutConfirmationModal');
+        bootstrap.Modal.getOrCreateInstance(modal).show();
     });
 });

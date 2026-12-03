@@ -33,11 +33,11 @@
                     <div class="product-details-container w-100">
                         <h1>{{ product.name }}</h1>
                         <hr class="divider">
-                        <p class="lead mb-0 text-left"><strong>£{{ product.price }}</strong> + Free Shipping</p>
+                        <p class="lead mb-0 text-start"><strong>£{{ product.price }}</strong> + Free Shipping</p>
                         {% if product.category %}
                             <p class="small mt-1 mb-0">
                                 <a class="text-muted" href="{% url 'products' %}?category={{ product.category.name }}">
-                                    <i aria-hidden="true" class="fas fa-tag mr-1"></i>{{ product.category.display_name }}
+                                    <i aria-hidden="true" class="fas fa-tag me-1"></i>{{ product.category.display_name }}
                                 </a>
                             </p>
                         {% endif %}
@@ -47,34 +47,30 @@
                             <strong class="d-block">Remaining: {{ product.stock }}</strong>
                         {% endif %}
                         {% if request.user.is_superuser %}
-                            <small class="text-left">
+                            <small class="text-start">
                                 <a class="text-info update-link" href="{% url 'edit_product' product.id %}">Edit</a> | 
-                                <a class="text-danger remove-link" href="#" data-toggle="modal" data-target="#deleteModal{{ product.id }}">Delete</a>
+                                <a class="text-danger remove-link" href="#" data-bs-toggle="modal" data-bs-target="#deleteModal{{ product.id }}">Delete</a>
                             </small>
                         {% endif %}
                         <p class="mt-3">{{ product.description }}</p>
                         {% if product.stock != 0 %}
                             <form action="{% url 'add_to_cart' product.id %}" class="form" method="POST">
                                 {% csrf_token %}
-                                <div class="form-row">
+                                <div class="row gx-2">
                                     <div class="col-12 text-center">
                                         <p class="mt-3"><strong>Quantity:</strong></p>
-                                        <div class="form-group quantity-update">
+                                        <div class="mb-3 quantity-update">
                                             <div class="input-group" data-quantity-stepper>
-                                                <div class="input-group-prepend">
-                                                    <button type="button" class="button button-square btn-secondary" aria-label="Decrease quantity" data-decrement>
-                                                        <i></i><i></i>
-                                                        <span><i aria-hidden="true" class="fas fa-minus"></i></span>
-                                                    </button>
-                                                </div>
+                                                <button type="button" class="button button-square btn-secondary" aria-label="Decrease quantity" data-decrement>
+                                                    <i></i><i></i>
+                                                    <span><i aria-hidden="true" class="fas fa-minus"></i></span>
+                                                </button>
                                                 <input type="number" class="form-control" name="quantity" value="1" min="1" max="{{ product.stock }}"
                                                     aria-label="Quantity">
-                                                <div class="input-group-append">
-                                                    <button type="button" class="button button-square btn-secondary" aria-label="Increase quantity" data-increment>
-                                                        <i></i><i></i>
-                                                        <span><i aria-hidden="true" class="fas fa-plus"></i></span>
-                                                    </button>
-                                                </div>
+                                                <button type="button" class="button button-square btn-secondary" aria-label="Increase quantity" data-increment>
+                                                    <i></i><i></i>
+                                                    <span><i aria-hidden="true" class="fas fa-plus"></i></span>
+                                                </button>
                                             </div>
                                         </div>
                                     </div>
@@ -123,7 +119,7 @@
                             <span>Yes</span>
                         </button>
                     </form>
-                    <button type="button" class="button button-small btn-info px-2" data-dismiss="modal">
+                    <button type="button" class="button button-small btn-info px-2" data-bs-dismiss="modal">
                         <i></i><i></i>
                         <span>No</span>
                     </button>

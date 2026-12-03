@@ -22,6 +22,135 @@ html {
     scroll-behavior: smooth;
 }
 
+/* Bootstrap 5 compatibility
+   The site was designed on Bootstrap 4. These rules keep its original look
+   where Bootstrap 5 changed defaults. They come before the site's own rules
+   below, so those (e.g. smaller headings on mobile) still win. */
+
+:root {
+    /* Bootstrap 4 link, info (teal) and success (green) colours */
+    --bs-link-color: #007bff;
+    --bs-link-color-rgb: 0, 123, 255;
+    --bs-link-hover-color: #0056b3;
+    --bs-link-hover-color-rgb: 0, 86, 179;
+    --bs-info: #17a2b8;
+    --bs-info-rgb: 23, 162, 184;
+    --bs-success: #28a745;
+    --bs-success-rgb: 40, 167, 69;
+}
+
+/* Bootstrap 5 underlines every link; Bootstrap 4 only did on hover */
+a {
+    text-decoration: none;
+}
+
+a:hover {
+    text-decoration: underline;
+}
+
+.nav-link:hover,
+.dropdown-item:hover {
+    text-decoration: none;
+}
+
+/* Bootstrap 5 shrinks headings on smaller screens; keep Bootstrap 4 sizes */
+h1, .h1 { font-size: 2.5rem; }
+h2, .h2 { font-size: 2rem; }
+h3, .h3 { font-size: 1.75rem; }
+h4, .h4 { font-size: 1.5rem; }
+
+/* Bootstrap 5 draws <hr> at 25% opacity */
+hr {
+    opacity: 1;
+    border-top-color: rgba(0, 0, 0, 0.1);
+}
+
+/* In Bootstrap 5, .btn-* classes only colour elements that also have .btn.
+   The site's custom .button elements rely on them for their colour. */
+.button.btn-secondary {
+    color: #fff;
+    background-color: #6c757d;
+    border-color: #6c757d;
+}
+
+.button.btn-secondary:hover {
+    background-color: #5a6268;
+    border-color: #545b62;
+}
+
+.button.btn-info {
+    color: #fff;
+    background-color: #17a2b8;
+    border-color: #17a2b8;
+}
+
+.button.btn-info:hover {
+    background-color: #138496;
+    border-color: #117a8b;
+}
+
+.button.btn-danger {
+    color: #fff;
+    background-color: #dc3545;
+    border-color: #dc3545;
+}
+
+.button.btn-danger:hover {
+    background-color: #c82333;
+    border-color: #bd2130;
+}
+
+/* Bootstrap 4 card padding (Bootstrap 5 is slightly tighter) */
+.card {
+    --bs-card-spacer-y: 1.25rem;
+    --bs-card-spacer-x: 1.25rem;
+    --bs-card-cap-padding-y: 0.75rem;
+    --bs-card-cap-padding-x: 1.25rem;
+}
+
+/* Grid: Bootstrap 4 used 30px gutters and padded every .col-* even outside
+   a .row (the product page puts columns straight inside a card). */
+.container,
+.container-fluid,
+.row {
+    --bs-gutter-x: 30px;
+}
+
+.row.gx-2 {
+    --bs-gutter-x: 0.5rem;
+}
+
+:not(.row) > [class^="col-"],
+:not(.row) > [class*=" col-"] {
+    padding-left: 15px;
+    padding-right: 15px;
+}
+
+/* Buttons inside an input group (search) shouldn't stretch like inputs */
+.input-group > .form-control.button-square {
+    flex: 0 0 auto;
+    width: 38px;
+}
+
+.input-group > .form-control.btn {
+    flex: 0 0 auto;
+    width: auto;
+}
+
+/* Bootstrap 4 inline checks had no left padding and an unfloated box
+   (checkout's "Save this delivery information" checkbox sits after its label) */
+.form-check-inline {
+    display: inline-flex;
+    align-items: center;
+    padding-left: 0;
+}
+
+.form-check-inline .form-check-input {
+    float: none;
+    margin-top: 0;
+    vertical-align: middle;
+}
+
 /* Typography */
 
 body {
@@ -1379,12 +1508,12 @@ footer a:hover {
     color: #fff;
 }
 
-.custom-checkbox .custom-control-label::before {
+.image-clear-check .form-check-input {
     border-radius: 0;
     border-color: #dc3545;
 }
 
-.custom-checkbox .custom-control-input:checked~.custom-control-label::before {
+.image-clear-check .form-check-input:checked {
     background-color: #dc3545;
     border-color: #dc3545;
     border-radius: 0;
