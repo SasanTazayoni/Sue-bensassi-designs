@@ -1,0 +1,20 @@
+[run]
+source = .
+omit =
+    .venv/*
+    venv/*
+    */migrations/*
+    */tests.py
+    */test_*.py
+    manage.py
+    env.py
+    env.example.py
+    sue_bensassi_designs/settings*.py
+    sue_bensassi_designs/asgi.py
+    sue_bensassi_designs/wsgi.py
+    .vscode/*
+    staticfiles/*
+
+[report]
+show_missing = True
+skip_covered = False

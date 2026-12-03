@@ -6,6 +6,12 @@ import sys
 
 def main():
     """Run administrative tasks."""
+    # `manage.py test` uses the test settings (in-memory SQLite, fake Stripe
+    # keys, quiet logs) so tests never run against the real database.
+    if len(sys.argv) > 1 and sys.argv[1] == 'test':
+        os.environ.setdefault(
+            'DJANGO_SETTINGS_MODULE', 'sue_bensassi_designs.settings_test'
+        )
     os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'sue_bensassi_designs.settings')
     try:
         from django.core.management import execute_from_command_line
