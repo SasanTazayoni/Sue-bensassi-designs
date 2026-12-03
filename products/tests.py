@@ -111,27 +111,6 @@ class TestProductsViewWithPagination(TestCase):
         # Assert template used
         self.assertTemplateUsed(response, 'products/products.html')
 
-    def test_sort_by_name_ascending(self):
-        """ Test sorting products by name ascending. """
-        response = self.client.get(self.products_list_url + '?sort=name&direction=asc')
-        self.assertEqual(response.status_code, 200)
-
-    def test_sort_by_name_descending(self):
-        """ Test sorting products by name descending. """
-        response = self.client.get(self.products_list_url + '?sort=name&direction=desc')
-        self.assertEqual(response.status_code, 200)
-
-    def test_sort_by_price(self):
-        """ Test sorting products by price. """
-        response = self.client.get(self.products_list_url + '?sort=price&direction=asc')
-        self.assertEqual(response.status_code, 200)
-
-    def test_filter_by_category(self):
-        """ Test filtering products by category. """
-        response = self.client.get(self.products_list_url + '?category=Photo+Albums')
-        self.assertEqual(response.status_code, 200)
-        self.assertIn('current_categories', response.context)
-
     def test_search_query(self):
         """ Test searching products by keyword. """
         response = self.client.get(self.products_list_url + '?q=Test+Product+0')
@@ -144,17 +123,48 @@ class TestProductsViewWithPagination(TestCase):
         response = self.client.get(self.products_list_url + '?q=')
         self.assertRedirects(response, reverse('products'))
 
-    def test_empty_page_returns_last_page(self):
-        """ Test that requesting a page beyond range returns the last page. """
-        response = self.client.get(self.products_list_url + '?page=999')
+    def page_of(self, query):
+        """ The products on the first page for a query string. """
+        response = self.client.get(self.products_list_url + query)
         self.assertEqual(response.status_code, 200)
-        products = response.context['products']
-        self.assertIsInstance(products, Page)
+        return response.context['products']
 
-    def test_invalid_sort_param_returns_200(self):
-        """ Test that an unrecognised sort parameter returns 200 rather than a 500. """
-        response = self.client.get(self.products_list_url + '?sort=invalid_field')
-        self.assertEqual(response.status_code, 200)
+    def test_sort_by_name_ascending(self):
+        expected = sorted(Product.objects.values_list('name', flat=True), key=str.lower)
+        names = [p.name for p in self.page_of('?sort=name&direction=asc')]
+        self.assertEqual(names, expected[:12])
+
+    def test_sort_by_name_descending(self):
+        expected = sorted(Product.objects.values_list('name', flat=True), key=str.lower, reverse=True)
+        names = [p.name for p in self.page_of('?sort=name&direction=desc')]
+        self.assertEqual(names, expected[:12])
+
+    def test_sort_by_price(self):
+        all_prices = sorted(Product.objects.values_list('price', flat=True))
+        for direction, expected in [('asc', all_prices[:12]), ('desc', all_prices[::-1][:12])]:
+            with self.subTest(direction=direction):
+                prices = [p.price for p in self.page_of(f'?sort=price&direction={direction}')]
+                self.assertEqual(prices, expected)
+
+    def test_filter_by_category(self):
+        response = self.client.get(self.products_list_url + '?category=Photo+Albums')
+        products = response.context['products']
+        self.assertEqual(products.paginator.count, 3)  # products 0, 10 and 20
+        self.assertTrue(all(p.category.name == 'Photo Albums' for p in products))
+        self.assertEqual(
+            [c.name for c in response.context['current_categories']], ['Photo Albums'])
+
+    def test_empty_page_returns_last_page(self):
+        """ Asking for a page beyond the end shows the last page. """
+        products = self.page_of('?page=999')
+        self.assertEqual(products.number, products.paginator.num_pages)
+        self.assertEqual(products.number, 3)
+
+    def test_invalid_sort_param_falls_back_to_name(self):
+        """ An unknown sort field doesn't error; it sorts by name. """
+        expected = sorted(Product.objects.values_list('name', flat=True), key=str.lower)
+        names = [p.name for p in self.page_of('?sort=invalid_field')]
+        self.assertEqual(names, expected[:12])
 
 
 class TestProductDetailView(TestCase):
@@ -611,49 +621,6 @@ class TestProductForm(TestCase):
         })
         self.assertTrue(form.is_valid())
 
-    def test_name_required(self):
-        """ Test that name is required. """
-        form = ProductForm({
-            'name': '',
-            'description': 'Test description',
-            'price': '9.99',
-            'stock': 10,
-        })
-        self.assertFalse(form.is_valid())
-        self.assertIn('name', form.errors)
-
-    def test_description_required(self):
-        """ Test that description is required. """
-        form = ProductForm({
-            'name': 'Test Product',
-            'description': '',
-            'price': '9.99',
-            'stock': 10,
-        })
-        self.assertFalse(form.is_valid())
-        self.assertIn('description', form.errors)
-
-    def test_price_required(self):
-        """ Test that price is required. """
-        form = ProductForm({
-            'name': 'Test Product',
-            'description': 'Test description',
-            'price': '',
-            'stock': 10,
-        })
-        self.assertFalse(form.is_valid())
-        self.assertIn('price', form.errors)
-
-    def test_category_optional(self):
-        """ Test that category is optional. """
-        form = ProductForm({
-            'name': 'Test Product',
-            'description': 'Test description',
-            'price': '9.99',
-            'stock': 10,
-        })
-        self.assertTrue(form.is_valid())
-
     def test_fields_are_not_pill_shaped(self):
         """
         No field carries 'rounded-5': under Bootstrap 5 that class makes
@@ -665,6 +632,15 @@ class TestProductForm(TestCase):
                 'rounded-5',
                 form.fields[field].widget.attrs.get('class', '')
             )
+
+    def test_required_fields(self):
+        """ Name, description and price are required; category is optional. """
+        form = ProductForm({'stock': 10})
+        self.assertFalse(form.is_valid())
+        for field in ['name', 'description', 'price']:
+            with self.subTest(field=field):
+                self.assertIn(field, form.errors)
+        self.assertNotIn('category', form.errors)
 
 
 class TestAddProductPage(TestCase):

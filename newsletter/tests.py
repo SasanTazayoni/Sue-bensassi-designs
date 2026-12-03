@@ -46,22 +46,6 @@ class TestNewsletterSubscribeView(TestCase):
         subscription = NewsletterSubscription.objects.first()
         self.assertEqual(subscription.email, 'test@example.com')
 
-    def test_invalid_form_submission(self):
-        """
-        Test invalid form submission in the newsletter_subscribe view.
-        """
-        form_data = {}
-        response = self.client.post(reverse('newsletter_subscribe'), form_data)
-
-        self.assertEqual(response.status_code, 200)
-        self.assertJSONEqual(
-            str(response.content, encoding='utf8'),
-            {"success": False, "message": "A valid Email is required."}
-        )
-
-        self.assertEqual(NewsletterSubscription.objects.count(), 0)
-        self.assertEqual(len(mail.outbox), 0)
-
     def test_blank_form_submission(self):
         """
         Test blank form submission in the newsletter_subscribe view.
@@ -77,23 +61,6 @@ class TestNewsletterSubscribeView(TestCase):
 
         self.assertEqual(NewsletterSubscription.objects.count(), 0)
         self.assertEqual(len(mail.outbox), 0)
-
-    def test_duplicate_email_submission(self):
-        """
-        Test submitting a duplicate email in the newsletter_subscribe view.
-        """
-        # Create a subscription with the email first
-        NewsletterSubscription.objects.create(email='test@example.com')
-
-        # Attempt to subscribe again with the same email
-        form_data = {'email': 'test@example.com'}
-        response = self.client.post(reverse('newsletter_subscribe'), form_data)
-
-        self.assertEqual(response.status_code, 200)
-        self.assertJSONEqual(
-            str(response.content, encoding='utf8'),
-            {"success": False, "message": "This email is already subscribed."}
-        )
 
 
 class TestNewsletterValidationAndLimits(TestCase):
@@ -112,13 +79,6 @@ class TestNewsletterValidationAndLimits(TestCase):
                 self.assertFalse(response.json()['success'])
         self.assertEqual(NewsletterSubscription.objects.count(), 0)
         self.assertEqual(len(mail.outbox), 0)
-
-    def test_duplicate_check_ignores_case_and_spaces(self):
-        self.subscribe('reader@example.com')
-        response = self.subscribe('  Reader@Example.COM ')
-        self.assertEqual(response.json()['message'], 'This email is already subscribed.')
-        self.assertEqual(NewsletterSubscription.objects.count(), 1)
-        self.assertEqual(len(mail.outbox), 1)
 
     def test_rate_limit_after_five_attempts(self):
         for i in range(5):
@@ -147,6 +107,16 @@ class TestNewsletterValidationAndLimits(TestCase):
         self.assertTrue(response.json()['success'])
         self.assertTrue(NewsletterSubscription.objects.filter(
             email='reader@example.com').exists())
+
+    def test_duplicate_email_is_rejected(self):
+        """ Exact repeats and case/space variants both count as duplicates. """
+        self.subscribe('reader@example.com')
+        for repeat in ['reader@example.com', '  Reader@Example.COM ']:
+            with self.subTest(email=repeat):
+                self.assertEqual(self.subscribe(repeat).json(), {
+                    'success': False, 'message': 'This email is already subscribed.'})
+        self.assertEqual(NewsletterSubscription.objects.count(), 1)
+        self.assertEqual(len(mail.outbox), 1)
 
 
 class TestNewsletterSimultaneousSignup(TestCase):

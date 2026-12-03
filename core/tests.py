@@ -2,70 +2,23 @@ from django.test import TestCase
 from django.urls import reverse
 
 
-class TestHomeView(TestCase):
+class TestStaticPages(TestCase):
+    """ Each information page loads with its own template. """
 
-    def test_home_view(self):
-        """
-        Test the home view.
-        """
-        response = self.client.get(reverse('home'))
-        self.assertEqual(response.status_code, 200)
-        self.assertTemplateUsed(response, 'core/index.html')
-
-
-class TestAboutView(TestCase):
-
-    def test_about_view(self):
-        """
-        Test the about view.
-        """
-        response = self.client.get(reverse('about'))
-        self.assertEqual(response.status_code, 200)
-        self.assertTemplateUsed(response, 'core/about.html')
-
-
-class TestDeliveryView(TestCase):
-
-    def test_delivery_view(self):
-        """
-        Test the delivery view.
-        """
-        response = self.client.get(reverse('delivery'))
-        self.assertEqual(response.status_code, 200)
-        self.assertTemplateUsed(response, 'core/delivery.html')
-
-
-class TestTermsView(TestCase):
-
-    def test_terms_view(self):
-        """
-        Test the terms & conditions view view.
-        """
-        response = self.client.get(reverse('terms'))
-        self.assertEqual(response.status_code, 200)
-        self.assertTemplateUsed(response, 'core/terms.html')
-
-
-class TestCookiePolicyView(TestCase):
-
-    def test_cookie_policy_view(self):
-        """
-        Test the cookie policy view.
-        """
-        response = self.client.get(reverse('cookie_policy'))
-        self.assertEqual(response.status_code, 200)
-        self.assertTemplateUsed(response, 'core/cookie_policy.html')
-
-
-class TestPrivacyPolicyView(TestCase):
-
-    def test_privacy_policy_view(self):
-        """
-        Test the privacy policy view.
-        """
-        response = self.client.get(reverse('privacy_policy'))
-        self.assertEqual(response.status_code, 200)
-        self.assertTemplateUsed(response, 'core/privacy_policy.html')
+    def test_pages_load(self):
+        pages = {
+            'home': 'core/index.html',
+            'about': 'core/about.html',
+            'delivery': 'core/delivery.html',
+            'terms': 'core/terms.html',
+            'cookie_policy': 'core/cookie_policy.html',
+            'privacy_policy': 'core/privacy_policy.html',
+        }
+        for name, template in pages.items():
+            with self.subTest(page=name):
+                response = self.client.get(reverse(name))
+                self.assertEqual(response.status_code, 200)
+                self.assertTemplateUsed(response, template)
 
 
 class TestErrorHandlers(TestCase):

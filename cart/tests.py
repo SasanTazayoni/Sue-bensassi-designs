@@ -299,8 +299,9 @@ class AdjustCartViewTest(TestCase):
         Test adjusting quantity of a product to a valid number within available stock.
         """
         # Initial cart setup
-        self.client.session['cart'] = {str(self.product.id): 1}
-        self.client.session.save()
+        session = self.client.session
+        session['cart'] = {str(self.product.id): 1}
+        session.save()
 
         # Adjusting quantity to a valid number within available stock
         response = self.client.post(reverse('adjust_cart', args=[self.product.id]), {
@@ -324,8 +325,9 @@ class AdjustCartViewTest(TestCase):
         Test adjusting quantity of a product to exceed available stock.
         """
         # Initial cart setup
-        self.client.session['cart'] = {str(self.product.id): 1}
-        self.client.session.save()
+        session = self.client.session
+        session['cart'] = {str(self.product.id): 1}
+        session.save()
 
         # Adjusting quantity to exceed available stock
         response = self.client.post(reverse('adjust_cart', args=[self.product.id]), {
@@ -349,8 +351,9 @@ class AdjustCartViewTest(TestCase):
         Test adjusting quantity of a product to a negative number.
         """
         # Initial cart setup with a positive quantity
-        self.client.session['cart'] = {str(self.product.id): 1}
-        self.client.session.save()
+        session = self.client.session
+        session['cart'] = {str(self.product.id): 1}
+        session.save()
 
         # Adjusting quantity to a negative number
         response = self.client.post(reverse('adjust_cart', args=[self.product.id]), {
@@ -361,14 +364,17 @@ class AdjustCartViewTest(TestCase):
         messages = list(get_messages(response.wsgi_request))
         self.assertEqual(len(messages), 1)
         self.assertEqual(str(messages[0]), 'Quantity must be greater than zero.')
+        # The existing quantity is left alone.
+        self.assertEqual(self.client.session['cart'], {str(self.product.id): 1})
 
     def test_adjust_cart_zero_quantity(self):
         """
         Test adjusting quantity of a product to zero.
         """
         # Initial cart setup with a positive quantity
-        self.client.session['cart'] = {str(self.product.id): 1}
-        self.client.session.save()
+        session = self.client.session
+        session['cart'] = {str(self.product.id): 1}
+        session.save()
 
         # Adjusting quantity to zero
         response = self.client.post(reverse('adjust_cart', args=[self.product.id]), {
@@ -379,6 +385,8 @@ class AdjustCartViewTest(TestCase):
         messages = list(get_messages(response.wsgi_request))
         self.assertEqual(len(messages), 1)
         self.assertEqual(str(messages[0]), 'Quantity must be greater than zero.')
+        # The existing quantity is left alone.
+        self.assertEqual(self.client.session['cart'], {str(self.product.id): 1})
 
 
 class AdjustCartInvalidQuantityTest(TestCase):

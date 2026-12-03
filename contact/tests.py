@@ -47,36 +47,6 @@ class TestContactForm(TestCase):
         })
         self.assertTrue(form.is_valid())
 
-    def test_name_required(self):
-        """ Test that name is required. """
-        form = ContactForm({
-            'name': '',
-            'email': 'test@example.com',
-            'message': 'Test message',
-        })
-        self.assertFalse(form.is_valid())
-        self.assertIn('name', form.errors)
-
-    def test_email_required(self):
-        """ Test that email is required. """
-        form = ContactForm({
-            'name': 'Test User',
-            'email': '',
-            'message': 'Test message',
-        })
-        self.assertFalse(form.is_valid())
-        self.assertIn('email', form.errors)
-
-    def test_message_required(self):
-        """ Test that message is required. """
-        form = ContactForm({
-            'name': 'Test User',
-            'email': 'test@example.com',
-            'message': '',
-        })
-        self.assertFalse(form.is_valid())
-        self.assertIn('message', form.errors)
-
     def test_invalid_email_format(self):
         """ Test that an invalid email format is rejected. """
         form = ContactForm({
@@ -96,6 +66,13 @@ class TestContactForm(TestCase):
         })
         self.assertFalse(form.is_valid())
         self.assertIn('message', form.errors)
+
+    def test_required_fields(self):
+        form = ContactForm({})
+        self.assertFalse(form.is_valid())
+        for field in ['name', 'email', 'message']:
+            with self.subTest(field=field):
+                self.assertEqual(form.errors[field], ['This field is required.'])
 
 
 class TestContactView(TestCase):
@@ -149,23 +126,6 @@ class TestContactView(TestCase):
 
         self.assertEqual(len(mail.outbox), 0)
 
-    def test_invalid_form_submission(self):
-        """
-        Test invalid form submission in the contact view.
-        """
-        form_data = {
-            'name': 'Test User',
-            'enquiry': 'Test enquiry message.'
-        }
-        response = self.client.post(reverse('contact'), form_data)
-
-        self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'The form data you entered was invalid.')
-
-        self.assertEqual(Enquiry.objects.count(), 0)
-
-        self.assertEqual(len(mail.outbox), 0)
-
 
     def test_authenticated_user_email_prepopulated_and_readonly(self):
         """ Test GET contact page prepopulates and locks email for authenticated user. """
@@ -199,6 +159,19 @@ class TestContactView(TestCase):
         enquiry = Enquiry.objects.first()
         self.assertIsNotNone(enquiry.user_profile)
         self.assertEqual(enquiry.user_profile.user, user)
+
+    def test_invalid_form_submission(self):
+        """ An invalid email (other fields filled in) is rejected. """
+        response = self.client.post(reverse('contact'), {
+            'name': 'Test User',
+            'email': 'not-an-email',
+            'message': 'Test enquiry message.',
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'The form data you entered was invalid.')
+        self.assertIn('email', response.context['form'].errors)
+        self.assertEqual(Enquiry.objects.count(), 0)
+        self.assertEqual(len(mail.outbox), 0)
 
 
 class TestContactSuccessView(TestCase):

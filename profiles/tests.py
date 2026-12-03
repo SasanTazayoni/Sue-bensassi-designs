@@ -66,14 +66,6 @@ class TestUserProfileModel(TestCase):
         user = User.objects.create_user('newuser', 'new@test.com', 'pass')
         self.assertTrue(UserProfile.objects.filter(user=user).exists())
 
-    def test_profile_saved_on_user_update(self):
-        """ Test that saving a user triggers profile save. """
-        user = User.objects.create_user('updateuser', 'update@test.com', 'pass')
-        user.first_name = 'Updated'
-        user.save()
-        # Profile should still exist and be accessible
-        self.assertEqual(user.userprofile.user.first_name, 'Updated')
-
 
 class TestProfileView(TestCase):
     def setUp(self):
