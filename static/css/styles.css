@@ -1281,6 +1281,8 @@ footer a:hover {
     justify-content: center;
     margin: 0;
     height: 100%;
+    /* Same size as when this was an <h1>: fa-3x is 3 x this = 120px */
+    font-size: 2.5rem;
 }
 
 .order-summary-form {
