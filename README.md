@@ -20,7 +20,7 @@ Benefits to the Target Audience:
 
 - Customisation: Customers can order products tailored to their specifications, choosing from a wide range of fabrics and designs, or even providing their own materials for a truly personalised touch.
 - Quality and Craftsmanship: Each item is handmade with meticulous attention to detail, ensuring that every purchase is a piece of art.
-- Convenience: With detailed delivery information and multiple delivery options, customers can enjoy a smooth and reliable shopping experience.
+- Convenience: With clear delivery information and free UK standard delivery, customers can enjoy a smooth and reliable shopping experience.
 - Customer Satisfaction: A flexible approach ensures that customers receive products that meet their expectations, with ongoing support for any inquiries or custom orders.
 
 By addressing these objectives and focusing on our target audience, Sue Bensassi Designs aims to enhance the way customers shop for home accessories, offering a personalised, high-quality alternative to mass-produced decor items through this prototype.
@@ -34,33 +34,38 @@ You can access the live application [here](https://sue-bensassi-designs-beea48c7
 
 ### 1. Stripe Payment Integration
 
-**Challenge:** Needed secure, reliable payment processing for e-commerce transactions.  
-**Solution:** Implemented Stripe API with webhook handling for payment confirmation, including backup mechanisms for interrupted transactions and proper error handling for failed payments.
+**Challenge:** Needed secure, reliable payment processing, where every paid order is recorded exactly once, even if the shopper closes the page during payment.  
+**Solution:** Stripe PaymentIntents are the source of truth: the server checks with Stripe that a payment really succeeded before creating an order, rather than trusting the browser. The checkout page and Stripe's webhook share one order-creation service, and a unique constraint on the Stripe payment ID means an order can never be created twice. Declined cards show a clear message explaining that the customer hasn't been charged and what to try next.
 
-### 2. Complex Product & Inventory Management
+### 2. Product & Inventory Management
 
 **Challenge:** Required dynamic stock tracking, category filtering, and admin CRUD operations for products.  
-**Solution:** Built Django models with PostgreSQL for inventory tracking, automated stock updates on purchases, and comprehensive admin interface for product management.
+**Solution:** Built Django models with PostgreSQL for inventory tracking, with stock checked and reduced when an order is placed, categories identified by unique slugs, and a comprehensive admin interface. "Deleting" a product hides it from the shop instead of removing it, and each order line keeps a copy of the product's name and price, so past orders always show exactly what was bought.
 
 ### 3. User Authentication & Profile Management
 
 **Challenge:** Needed secure user accounts with order history, saved delivery information, and enquiry tracking.  
-**Solution:** Implemented Django Allauth for authentication with custom profile model, order history tracking, and CRUD operations for user enquiries.
+**Solution:** Implemented Django Allauth with email log-in and mandatory email verification, a custom profile model, order history tracking, and CRUD operations for user enquiries. Repeated log-in, sign-up and password reset attempts are rate limited.
 
 ### 4. Email Automation & Order Processing
 
 **Challenge:** Required automated order confirmations to both customers and store owner, plus newsletter functionality.  
-**Solution:** Integrated Gmail API for transactional emails, built custom newsletter app with validation, and automated email triggers for order events.
+**Solution:** Gmail sends transactional emails through Django's SMTP backend (with a Google app password). A custom newsletter app validates addresses on the server, rejects duplicates and limits repeated sign-ups, and order events trigger emails automatically.
 
 ### 5. Image Management at Scale
 
 **Challenge:** E-commerce sites need reliable image hosting that doesn't consume Heroku's ephemeral storage.  
-**Solution:** Integrated Cloudinary API for image uploads, storage, and optimization, with fallback to default images for products without custom images.
+**Solution:** Integrated Cloudinary API for product image uploads and storage, with fallback to default images for products without custom images.
 
 ### 6. SEO & Marketing Infrastructure
 
 **Challenge:** New e-commerce store needed discoverability and customer engagement tools.  
-**Solution:** Implemented SEO best practices (sitemap.xml, robots.txt, meta tags), newsletter signup, social media integration, and Facebook business page mockup.
+**Solution:** A sitemap generated from the live pages and products, robots.txt rules that keep search engines out of account, cart and checkout pages, a unique title, meta description and share preview (Open Graph) for every page, a newsletter sign-up, and a Facebook business page mockup.
+
+### 7. Security, Accessibility & Testing
+
+**Challenge:** A shop handles personal and payment details, so it has to be secure, usable by everyone, and safe to change.  
+**Solution:** HTTPS-only settings with secure cookies and HSTS; the app refuses to start in production if a required setting is missing; the contact, newsletter and account forms are rate limited. Forms have visible labels and clear keyboard focus outlines, colours were adjusted to meet WCAG contrast guidance, and messages are announced to screen readers. 254 automated tests cover 100% of the Python code.
 
 
 ## UX
@@ -104,6 +109,7 @@ I've used CSS `:root` variables to easily update the global colour scheme by cha
 :root {
     --color-primary: rgb(108, 117, 125);
     --color-secondary: rgba(0, 0, 0, 0.3);
+    --color-placeholder: #5c636a;
     --color-tertiary: rgb(230, 230, 230);
     --color-accent: rgba(182, 211, 229, 0.5);
     --color-text: rgba(0, 0, 0, 1);
@@ -126,7 +132,7 @@ I've used CSS `:root` variables to easily update the global colour scheme by cha
 
 Together, these fonts create a harmonious balance between striking headings and readable body text, enhancing the overall visual appeal and functionality of the website.
 
-- [Font Awesome](https://fontawesome.com) icons were used throughout the site, such as the social media icons in the footer.
+- [Font Awesome](https://fontawesome.com) icons were used throughout the site, such as the search, home, account and cart icons in the navbar.
 
 
 ## User Stories
@@ -342,9 +348,10 @@ EPIC 9: Future Enhancements
 
 - When signing up for the newsletter, the email must be valid otherwise an error will be thrown to the user.
 - ![screenshot](documentation/features/newslettererror.png)
-- Duplicate emails cannot be signed up.
+- Duplicate emails cannot be signed up (whatever their capitalisation).
 - ![screenshot](documentation/features/newsletterwarning.png)
 - Successful sign ups are saved in the mailing list and the user receives a confirmation email.
+- To prevent spam, each visitor can sign up at most 5 times an hour.
 - ![screenshot](documentation/features/newslettersuccess.png)
 - ![screenshot](documentation/features/newslettersignup.png)
 - ![screenshot](documentation/features/mailinglist.png)
@@ -393,6 +400,7 @@ The products page features a paginated grid displaying up to 12 products per pag
 - ![screenshot](documentation/features/productslink.png)
 - Pagination buttons are clickable and designed with colours that harmonise with the website's theme.
 - ![screenshot](documentation/features/pagination.png)
+- Page links keep the current search, category and sort order.
 - Each product is presented as a bordered card containing the product image, name, price, stock count and a button for adding the item to the shopping cart.
 - ![screenshot](documentation/features/productcard.png)
 - When an admin user is logged in, additional options to edit and delete the product are available.
@@ -441,6 +449,7 @@ There are 4 different toasts that exist on this website - red (error), yellow (w
 - ![screenshot](documentation/features/green.png)
 - Blue toasts appear when updating the cart. The blue toast also features the current cart details as a quick reference with a "checkout" button.
 - ![screenshot](documentation/features/blue.png)
+- For screen reader users, red toasts are announced straight away; the others are announced without interrupting.
 
 #### Add/Edit product forms
 
@@ -454,7 +463,8 @@ As an admin user new products can be added and deleted, and existing products ca
 - A newly added product will appear within its category.
 - Products with no image get assigned a default image.
 - ![screenshot](documentation/features/newnoimage.png)
-- Clicking "Delete" opens a confirmation modal. "No" dismisses the modal and "Yes" permanently removes the product.
+- When an image is chosen, its file name is shown below the **Select Image** button.
+- Clicking "Delete" opens a confirmation modal. "No" dismisses the modal and "Yes" removes the product from the shop. The product isn't deleted from the database, so past orders still show it, and an admin can bring it back by ticking **Is active** in the Django admin.
 - ![screenshot](documentation/features/deletemodal.png)
 
 #### Shopping cart
@@ -474,11 +484,12 @@ The shopping cart page displays a list of all products in the cart, with each pr
 The checkout page is designed as a two-column grid. On screens 991px and below, the layout changes to a single-column grid to ensure optimal readability and usability on smaller devices. This page includes the following features:
 
 - Left Column (Form):
-	- A form for the customer to fill out their delivery details, including contact number and email.
+	- A form for the customer to fill out their delivery details, including contact number and email. Every field has a visible label and supports browser autofill.
  	- If the user is logged in, they have the option to save this information to their profile.
 	- A button to complete the order or another button to navigate back to the products page.
 	- A display of the total amount that the user will be charged.
 	- The form must be filled out correctly (including the card details) otherwise the user will receive an error and the payment will not proceed.
+	- If the card is declined, a message explains that the customer hasn't been charged and what to try next.
 - Right Column (Order Summary):
 	- An order summary showing the item details and cost breakdown.
 - ![screenshot](documentation/features/checkout.png)
@@ -495,16 +506,17 @@ The checkout success page includes the following features:
 - If the user is logged in, the order information is stored in their order history on their profile.
 - The user also receives an email confirmation for their order.
 - ![screenshot](documentation/features/orderconfirmation.png)
-- The store owner also receives an email to notify them of a placed order (This is temporarily set as myself).
+- The store owner also receives an email to notify them of a placed order, sent to the address in the `TEMP_EMAIL` setting.
 - ![screenshot](documentation/features/ordernotification.png)
 - Two buttons at the bottom of the page - One to navigate back to the products page and one to navigate to the user's profile.
+- An order's summary can only be viewed in the browser that placed it, or by the account it belongs to.
 
 #### Profile page
 
 The profile page is a 2-column grid on large screens (992px and above) and a single-column grid on smaller screens (991px and below). It consists of the following 2 features:
 
-- The delivery information of the user.
-- An order history form.
+- The delivery information of the user, which can be updated.
+- An order history table, with a link to each past order.
 - ![screenshot](documentation/features/profile.png)
 - ![screenshot](documentation/features/profilesmall.png)
 
@@ -535,7 +547,8 @@ The contact page consists of contact information for the store owner and an enqu
 - The contact success page will have buttons to navigate back to the home page or the shop.
 - ![screenshot](documentation/features/contactsuccess.png)
 - Invalid forms will not be submitted.
-- The admin panel will show new enquiries and they will be unchecked will signals that they need actioning.
+- The admin panel will show new enquiries and they will be unchecked, which signals that they need actioning.
+- To prevent spam, each visitor can send up to 5 enquiries an hour.
 - ![screenshot](documentation/features/contactadmin.png)
 - Authenticated users who submit a new message in the contact form will have their enquiry saved on their user profile.
 - ![screenshot](documentation/features/enquiry.png)
@@ -555,11 +568,11 @@ All authentication pages feature a thematic background of a living room, alignin
 - ![screenshot](documentation/features/registrationfail.png)
 - A successful registration will prompt a user to verify their email.
 - ![screenshot](documentation/features/verify.png)
-- ![screenshot](documentation/features/login.png)
 - The registration can be toggled to show the login form instead. The login form also has a link back to the registration form.
 - The login form consists of an email and password field.
+- Repeated failed log-in attempts are temporarily blocked to protect accounts.
 - ![screenshot](documentation/features/login.png)
-- Users who want to reset their passwords can do so via the "Forgot your password?" link. This asks the user to enter their email and then sends a token to that email. If the email does not exist, nothing happens. Users can then access their email and use the token to reset their password.
+- Users who want to reset their passwords can do so via the "Forgot your password?" link. This asks the user to enter their email and then sends a token to that email. The page responds the same way whether or not the email has an account, so it can't be used to find out who is registered. Users can then access their email and use the token to reset their password.
 - ![screenshot](documentation/features/pwresetrequest.png)
 - ![screenshot](documentation/features/pwtokensent.png)
 - ![screenshot](documentation/features/pwresetemail.png)
@@ -609,7 +622,7 @@ Although the site has many features, there are several additional ones I would l
 - [![Markdown Builder](https://img.shields.io/badge/Markdown_Builder-grey?logo=markdown&logoColor=000000)](https://tim.2bn.dev/markdown-builder) used to generate README and TESTING templates.
 - [![Git](https://img.shields.io/badge/Git-grey?logo=git&logoColor=F05032)](https://git-scm.com) used for version control. (`git add`, `git commit`, `git push`)
 - [![GitHub](https://img.shields.io/badge/GitHub-grey?logo=github&logoColor=181717)](https://github.com) used for secure online code storage.
-- [![Gitpod](https://img.shields.io/badge/Gitpod-grey?logo=gitpod&logoColor=FFAE33)](https://gitpod.io) used as a cloud-based IDE for development.
+- [![Gitpod](https://img.shields.io/badge/Gitpod-grey?logo=gitpod&logoColor=FFAE33)](https://gitpod.io) used as a cloud-based IDE during the original development.
 - [![HTML](https://img.shields.io/badge/HTML-grey?logo=html5&logoColor=E34F26)](https://en.wikipedia.org/wiki/HTML) used for the main site content.
 - [![CSS](https://img.shields.io/badge/CSS-grey?logo=css3&logoColor=1572B6)](https://en.wikipedia.org/wiki/CSS) used for the main site design and layout.
 - [![JavaScript](https://img.shields.io/badge/JavaScript-grey?logo=javascript&logoColor=F7DF1E)](https://www.javascript.com) used for user interaction on the site.
@@ -620,11 +633,13 @@ Although the site has many features, there are several additional ones I would l
 - [![Django](https://img.shields.io/badge/Django-grey?logo=django&logoColor=092E20)](https://www.djangoproject.com) used as the Python framework for the site.
 - [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-grey?logo=postgresql&logoColor=4169E1)](https://www.postgresql.org) used as the relational database management.
 - [PostgreSQL database by Neon](http://neon.tech/) used as the Postgres database from Neon Tech.
-- [![Cloudinary](https://img.shields.io/badge/Cloudinary-grey?logo=cloudinary&logoColor=3448C5)](https://cloudinary.com) used for online static file storage.
+- [![Cloudinary](https://img.shields.io/badge/Cloudinary-grey?logo=cloudinary&logoColor=3448C5)](https://cloudinary.com) used for product image (media) storage.
 - [![WhiteNoise](https://img.shields.io/badge/WhiteNoise-grey?logo=python&logoColor=FFFFFF)](https://whitenoise.readthedocs.io) used for serving static files with Heroku.
 - [![Stripe](https://img.shields.io/badge/Stripe-grey?logo=stripe&logoColor=008CDD)](https://stripe.com) used for online secure payments of ecommerce products/services.
-- [![Gmail API](https://img.shields.io/badge/Gmail_API-grey?logo=gmail&logoColor=EA4335)](https://mail.google.com) used for sending emails in my application.
+- [![Gmail](https://img.shields.io/badge/Gmail_SMTP-grey?logo=gmail&logoColor=EA4335)](https://mail.google.com) used for sending emails in my application (SMTP with an app password).
 - [![Font Awesome](https://img.shields.io/badge/Font_Awesome-grey?logo=fontawesome&logoColor=528DD7)](https://fontawesome.com) used for the icons.
+- [![django-allauth](https://img.shields.io/badge/django--allauth-grey?logo=django&logoColor=092E20)](https://allauth.org) used for user accounts, log-in and email verification.
+- [![Coverage.py](https://img.shields.io/badge/Coverage.py-grey?logo=python&logoColor=3776AB)](https://coverage.readthedocs.io) used to measure automated test coverage.
 - [![ChatGPT](https://img.shields.io/badge/ChatGPT-grey?logo=chromatic&logoColor=75A99C)](https://chat.openai.com) used to help debug, troubleshoot, and explain things.
 
 ## Database Design
@@ -655,6 +670,8 @@ INSTALLED_APPS = [
 
 ![erd](documentation/erd2.png)
 
+The auto-generated image above shows the original schema. The diagram below is kept up to date with the current models.
+
 ```mermaid
 erDiagram
     ORDER {
@@ -670,10 +687,12 @@ erDiagram
         datetime date
         decimal grand_total
         text original_cart
-        string stripe_pid
+        string stripe_pid UK
     }
 
     ORDERLINEITEM {
+        string product_name
+        decimal unit_price
         int quantity
         decimal lineitem_total
     }
@@ -687,11 +706,11 @@ erDiagram
     }
 
     NEWSLETTERSUBSCRIPTION {
-        string email
+        string email UK
     }
 
     CATEGORY {
-        string name
+        slug name UK
         string display_name
     }
 
@@ -701,6 +720,7 @@ erDiagram
         decimal price
         string image
         int stock
+        boolean is_active
     }
 
     FAKEITEM {
@@ -724,12 +744,20 @@ erDiagram
         string password
     }
 
-    ORDER }o--|| USERPROFILE : "user_profile"
+    ORDER }o--o| USERPROFILE : "user_profile"
     ORDERLINEITEM }o--|| ORDER : "order"
     ORDERLINEITEM }o--|| PRODUCT : "product"
-    PRODUCT }o--|| CATEGORY : "category"
+    PRODUCT }o--o| CATEGORY : "category"
+    ENQUIRY }o--o| USERPROFILE : "user_profile"
     USERPROFILE ||--|| USER : "user"
 ```
+
+Notes on the current design:
+
+- `ORDER.stripe_pid` is unique, so the checkout page and the Stripe webhook can never create the same order twice.
+- `ORDERLINEITEM` keeps a copy of the product's name and unit price at the time of purchase, and a product with orders can't be deleted from the database.
+- `PRODUCT.is_active` hides a product from the shop without deleting it.
+- `CATEGORY.name` is a unique slug used in links (e.g. `?category=photo_frames`); `display_name` is what shoppers see.
 
 ## Agile Development Process
 
@@ -772,7 +800,7 @@ This site sells goods to individual customers, and therefore follows a `Business
 It is of the simplest **B2C** forms, as it focuses on individual transactions, and doesn't need anything
 such as monthly/annual subscriptions.
 
-It is still in its early development stages, although it already has a newsletter, and links for social media marketing.
+It is still in its early development stages, although it already has a newsletter sign-up and a Facebook business page mockup.
 
 Social media can potentially build a community of users around the business, and boost site visitor numbers,
 especially when using larger platforms such a Facebook.
@@ -795,26 +823,37 @@ This included a series of the following keyword types
 I also played around with [Word Tracker](https://www.wordtracker.com) a bit
 to check the frequency of some of my site's primary keywords (only until the free trial expired).
 
+### Page Titles, Descriptions and Share Previews
+
+Every public page has its own title and meta description (kept under 160 characters so search results don't cut them off), a canonical link, and Open Graph tags so shared links show a proper preview. The home page preloads its main image so it appears quickly.
+
 ### Sitemap
 
-I've used [XML-Sitemaps](https://www.xml-sitemaps.com) to generate a sitemap.xml file.
-This was generated using my deployed site URL: https://sue-bensassi-designs-beea48c7d401.herokuapp.com/
+The sitemap is generated by Django's sitemap framework (`sue_bensassi_designs/sitemaps.py`) and served at [/sitemap.xml](https://sue-bensassi-designs-beea48c7d401.herokuapp.com/sitemap.xml).
+It lists the main information pages and every product currently on sale, so it updates itself when products are added or removed.
 
-After it finished crawling the entire site, it created a
-[sitemap.xml](sitemap.xml) which I've downloaded and included in the repository.
+An earlier version used a static file generated with [XML-Sitemaps](https://www.xml-sitemaps.com); it was replaced so the sitemap can't go out of date.
 
 ### Robots
 
-I've created the [robots.txt](robots.txt) file at the root-level.
-Inside, I've included the default settings:
+`robots.txt` is served from `templates/robots.txt` at [/robots.txt](https://sue-bensassi-designs-beea48c7d401.herokuapp.com/robots.txt).
+It keeps search engines out of pages that shouldn't appear in results, and points them to the sitemap:
 
 ```
 User-agent: *
-Disallow:
+Disallow: /admin/
+Disallow: /accounts/
+Disallow: /cart/
+Disallow: /checkout/
+Disallow: /profile/
+Disallow: /products/add/
+Disallow: /products/edit/
+Disallow: /products/delete/
+
 Sitemap: https://sue-bensassi-designs-beea48c7d401.herokuapp.com/sitemap.xml
 ```
 
-Further links for future implementation:
+Useful links:
 - [Google search console](https://search.google.com/search-console)
 - [Creating and submitting a sitemap](https://developers.google.com/search/docs/advanced/sitemaps/build-sitemap)
 - [Managing your sitemaps and using sitemaps reports](https://support.google.com/webmasters/answer/7451001)
@@ -845,12 +884,22 @@ class NewsletterSubscription(models.Model):
         return self.email
 ```
 
-Only valid and non-duplicated emails can sign up. The user will receive an email if they successfully subscribe. There are screenshots of these in the "Features" section above.
+Addresses are validated on the server, duplicates are rejected (whatever their capitalisation), and each visitor can sign up at most 5 times an hour. Subscribers receive a welcome email, and can unsubscribe by replying UNSUBSCRIBE. There are screenshots of these in the "Features" section above.
 
 ## Testing
 
 > [!NOTE]  
 > For all testing, please refer to the [TESTING.md](TESTING.md) file.
+
+The project has 254 automated tests covering 100% of the Python code. To run them with a coverage report:
+
+```
+python manage.py test
+coverage run manage.py test
+coverage report
+```
+
+`manage.py test` automatically uses `sue_bensassi_designs/settings_test.py`: an in-memory database and fake Stripe keys, so tests never touch the live database, Stripe or email.
 
 ## Deployment
 
@@ -895,32 +944,23 @@ As a backup, in case users prematurely close the purchase-order page during paym
 - From your Stripe dashboard, click **Developers**, and select **Webhooks**.
 - From there, click **Add Endpoint**.
 	- `https://<your-app-name>.herokuapp.com/checkout/wh/` *(replace `<your-app-name>` with your own Heroku app name)*
-- Click **receive all events**.
+- Select the events `payment_intent.succeeded` and `payment_intent.payment_failed`.
 - Click **Add Endpoint** to complete the process.
 - You'll have a new key here:
-	- `STRIPE_WH_SECRET` = Signing Secret (Wehbook) Key (starts with **wh**)
+	- `STRIPE_WH_SECRET` = Signing Secret (Webhook) Key (starts with **whsec_**)
 
 ### Gmail (SMTP with App Password)
 
 This project uses [Gmail](https://mail.google.com) via Django's SMTP email backend to handle sending emails to users for account verification and purchase order confirmations.
 
-Once you've created a Gmail (Google) account and logged-in, follow these series of steps to get your project connected.
+Once you've created a Gmail (Google) account and logged-in, follow these steps to get your project connected.
 
-- Click on the **Account Settings** (cog icon) in the top-right corner of Gmail.
-- Click on the **Accounts and Import** tab.
-- Within the section called "Change account settings", click on the link for **Other Google Account settings**.
-- From this new page, select **Security** on the left.
-- Select **2-Step Verification** to turn it on. (verify your password and account)
-- Once verified, select **Turn On** for 2FA.
-- Navigate back to the **Security** page, and you'll see a new option called **App passwords**.
-- This might prompt you once again to confirm your password and account.
-- Select **Mail** for the app type.
-- Select **Other (Custom name)** for the device type.
-	- Any custom name, such as "Django" or Sue-bensassi-designs
-- You'll be provided with a 16-character password (API key).
-	- Save this somewhere locally, as you cannot access this key again later!
-	- `EMAIL_HOST_PASS` = user's 16-character API key
-	- `EMAIL_HOST_USER` = user's own personal Gmail email address
+- In your [Google Account](https://myaccount.google.com), open **Security** and turn on **2-Step Verification**.
+- Go to [App passwords](https://myaccount.google.com/apppasswords) and create a new app password with any name, such as "Django" or Sue-bensassi-designs.
+- You'll be provided with a 16-character password.
+	- Save this somewhere safe, as you cannot see it again later!
+	- `EMAIL_HOST_PASS` = the 16-character app password
+	- `EMAIL_HOST_USER` = your Gmail email address
 
 ### Heroku Deployment
 
@@ -938,22 +978,25 @@ Deployment steps are as follows, after account setup:
 | Key | Value |
 | --- | --- |
 | `CLOUDINARY_URL` | user's own value |
-| `HOST` | user's own value |
 | `DATABASE_URL` | user's own value |
-| `DISABLE_COLLECTSTATIC` | 1 (*this is temporary, and can be removed for the final deployment*) |
-| `EMAIL_HOST_PASS` | user's own value |
-| `EMAIL_HOST_USER` | user's own value |
+| `EMAIL_HOST_PASS` | user's own value (Gmail app password) |
+| `EMAIL_HOST_USER` | user's own value (the Gmail address that sends emails) |
+| `HOST` | your app's domain only, e.g. `your-app-name.herokuapp.com` (no `https://`) |
 | `SECRET_KEY` | user's own value |
 | `STRIPE_PUBLIC_KEY` | user's own value |
 | `STRIPE_SECRET_KEY` | user's own value |
 | `STRIPE_WH_SECRET` | user's own value |
-| `TEMP_EMAIL` | user's own value |
+| `TEMP_EMAIL` | the store owner's email, which receives new order notifications |
+| `DJANGO_LOG_LEVEL` | optional; defaults to `INFO` |
+
+> [!NOTE]  
+> Do not set `DEBUG` or `DEVELOPMENT` on Heroku. When `DEBUG` is off, the app refuses to start if any required variable above is missing, with a message naming it. `DISABLE_COLLECTSTATIC` must not be set either: Heroku needs to run `collectstatic` on every deploy.
 
 Heroku needs three additional files in order to deploy properly.
 
 - requirements.txt
 - Procfile
-- runtime.txt
+- .python-version
 
 You can install this project's **requirements** (where applicable) using:
 
@@ -962,16 +1005,16 @@ You can install this project's **requirements** (where applicable) using:
 If you have your own packages that have been installed, then the requirements file needs updated using:
 
 - `pip3 freeze --local > requirements.txt`
+- *only keep packages the live site needs; development tools such as coverage and pylint don't belong in requirements.txt*
 
 The **Procfile** can be created with the following command:
 
 - `echo web: gunicorn app_name.wsgi > Procfile`
 - *replace **app_name** with the name of your primary Django app name; the folder where settings.py is located*
 
-The **runtime.txt** file needs to know which Python version you're using:
-1. type: `python3 --version` in the terminal.
-2. in the **runtime.txt** file, add your Python version:
-	- `python-3.9.18`
+The **.python-version** file tells Heroku which Python version to use. This project uses Python 3.12, so the file contains:
+
+- `3.12`
 
 For Heroku deployment, follow these steps to connect your own GitHub repository to the newly created app:
 
@@ -988,6 +1031,10 @@ Or:
 
 The project should now be connected and deployed to Heroku!
 
+If a release includes database migrations, run them after the deploy finishes:
+
+- `heroku run python manage.py migrate -a app_name`
+
 ### Local Deployment
 
 This project can be cloned or forked in order to make a local copy on your own system.
@@ -996,39 +1043,20 @@ For either method, you will need to install any applicable packages found within
 
 - `pip3 install -r requirements.txt`.
 
-You will need to create a new file called `env.py` at the root-level,
-and include the same environment variables listed above from the Heroku deployment steps.
+You will need to create a new file called `env.py` at the root-level. The easiest way is to copy the example file, which explains every variable:
+
+- `cp env.example.py env.py`
 
 > [!IMPORTANT]  
-> This is a sample only; you would replace the values with your own if cloning/forking my repository.
-
-Sample `env.py` file:
-
-```python
-import os
-
-os.environ.setdefault("CLOUDINARY_URL", "user's own value")
-os.environ.setdefault("DATABASE_URL", "user's own value")
-os.environ.setdefault("EMAIL_HOST_PASS", "user's own value")
-os.environ.setdefault("EMAIL_HOST_USER", "user's own value")
-os.environ.setdefault("SECRET_KEY", "user's own value")
-os.environ.setdefault("STRIPE_PUBLIC_KEY", "user's own value")
-os.environ.setdefault("STRIPE_SECRET_KEY", "user's own value")
-os.environ.setdefault("STRIPE_WH_SECRET", "user's own value")
-os.environ.setdefault("TEMP_EMAIL", "user's own value")
-
-# local environment only (do not include these in production/deployment!)
-os.environ.setdefault("DEBUG", "True")
-```
+> `env.py` is git-ignored; never commit it. Leave `DATABASE_URL` unset locally so Django uses a local SQLite database (`db.sqlite3`). Pointing it at the live database means anything you do locally changes the real shop.
 
 Once the project is cloned or forked, in order to run it locally, you'll need to follow these steps:
 
 - Start the Django app: `python3 manage.py runserver`
 - Stop the app once it's loaded: `CTRL+C` or `⌘+C` (Mac)
-- Make any necessary migrations: `python3 manage.py makemigrations`
 - Migrate the data to the database: `python3 manage.py migrate`
 - Create a superuser: `python3 manage.py createsuperuser`
-- Load fixtures (if applicable): `python3 manage.py loaddata file-name.json` (repeat for each file)
+- Load the categories, products and 404 page items: `python3 manage.py loaddata products`
 - Everything should be ready now, so run the Django app again: `python3 manage.py runserver`
 
 If you'd like to backup your database models, use the following command for each model you'd like to create a fixture for:
@@ -1049,13 +1077,6 @@ You can clone the repository by following these steps:
 	- `git clone https://github.com/SasanTazayoni/Sue-bensassi-designs.git`
 7. Press Enter to create your local clone.
 
-Alternatively, if using Gitpod, you can click below to create your own workspace using this repository.
-
-[![Open in Gitpod](https://gitpod.io/button/open-in-gitpod.svg)](https://gitpod.io/#https://github.com/SasanTazayoni/Sue-bensassi-designs)
-
-Please note that in order to directly open the project in Gitpod, you need to have the browser extension installed.
-A tutorial on how to do that can be found [here](https://www.gitpod.io/docs/configure/user-settings/browser-extension).
-
 #### Forking
 
 By forking the GitHub Repository, we make a copy of the original repository on our GitHub account to view and/or make changes without affecting the original owner's repository.
@@ -1069,13 +1090,15 @@ You can fork this repository by using the following steps:
 
 In the local environment:
 * All variables are retrieved from the env.py file.
-* DEBUG is set to "True".
-* DEVELOPMENT is set to "True" therefore emails are generated in the terminal.
+* `DEBUG` is set to "True", which shows detailed error pages.
+* `DEVELOPMENT` is set, so emails are printed in the terminal instead of being sent.
+* `DATABASE_URL` is left unset, so a local SQLite database is used.
 
 On Heroku:
 * All variables are retrieved from the Config Vars in the settings.
-* DEBUG is set to "False".
-* The DEVELOPMENT variable is absent therefore defaults to "False" which allows emails to be sent directly using the Gmail API.
+* `DEBUG` is not set, so it is off.
+* `DEVELOPMENT` is absent, so emails are sent through Gmail's SMTP server.
+* HTTPS is enforced, cookies are only sent over HTTPS, and static files are served by WhiteNoise with long-term caching.
 
 ## Credits
 
@@ -1085,7 +1108,7 @@ On Heroku:
 | --- | --- | --- |
 | [Markdown Builder](https://tim.2bn.dev/markdown-builder) | README and TESTING | tool to help generate the Markdown files |
 | [Online Tutorials](https://www.youtube.com/watch?v=YKv3F9gcGuc&t) | Buttons | Hover special effect |
-| [WhiteNoise](http://whitenoise.evans.io) | entire site | hosting static files on Heroku temporarily |
+| [WhiteNoise](http://whitenoise.evans.io) | entire site | serving static files on Heroku |
 
 ### Media
 

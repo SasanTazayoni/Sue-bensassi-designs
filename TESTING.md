@@ -209,7 +209,6 @@ Defensive programming was manually tested with the below user acceptance testing
 | | Click on "Filing chests" link | Redirection to Products page | Pass | Shows all filing chests in no particular order |
 | | Click on "Photo albums" link | Redirection to Products page | Pass | Shows all photo albums in no particular order |
 | All pages - Footer | | | | |
-| | Click on the github icon | Opens my github in a new tab | Pass | |
 | | Click on "Delivery" link | Redirection to Delivery page | Pass | |
 | | Click on "About" link | Redirection to About page | Pass | |
 | | Click on "Contact" link | Redirection to Contact page | Pass | |
@@ -238,7 +237,7 @@ Defensive programming was manually tested with the below user acceptance testing
 | | Click on "Add to cart" button in a product card | Adds the product to the cart and shows an info toast | Pass | The toast shows the current cart items |
 | | Click on "Edit" link in a product card (super user) | Redirects to Edit product page and shows a warning toast | Pass | The toast warns the user of which product is being edited |
 | | Click on "Delete" link in a product card (super user) | Opens a confirmation modal | Pass | |
-| | Click "Yes" after opening the delete product modal (above) | Closes the modal, deletes the product and redirects to the Products page | Pass | |
+| | Click "Yes" after opening the delete product modal (above) | Closes the modal, removes the product from the shop (it stays in the database) and redirects to the Products page | Pass | |
 | | Click "No" after opening the delete product modal (above) | Dismisses the modal | Pass | |
 | | Click on "Arrow up" icon | Scrolls to top of the page | Pass | |
 | | Click on a page number in the pagination menu | Redirects to the respective Products page | Pass | |
@@ -250,7 +249,7 @@ Defensive programming was manually tested with the below user acceptance testing
 | | Clicking the category link | Redirects to the Products page | Pass | Shows the products of the respective category |
 | | Click on "Edit" link (super user) | Redirects to Edit product page and shows a warning toast | Pass | The toast warns the user of which product is being edited |
 | | Click on "Delete" link (super user) | Opens a confirmation modal | Pass | |
-| | Click "Yes" after opening the delete product modal (above) | Closes the modal, deletes the product and redirects to the Products page | Pass | |
+| | Click "Yes" after opening the delete product modal (above) | Closes the modal, removes the product from the shop (it stays in the database) and redirects to the Products page | Pass | |
 | | Click "No" after opening the delete product modal (above) | Dismisses the modal | Pass | |
 | | Click "+" | Increases the quantity in the input field | Pass | Gets disabled when the maximum quantity is reached |
 | | Click "-" | Decreases the quantity in the input field | Pass | Gets disabled when the minimum quantity is reached |
@@ -386,43 +385,66 @@ The following are user stories I wasn't able to implement and have labeled as Wo
 
 ## Automated Testing
 
-I have conducted a series of automated tests on my application.
+I have used Django's built-in unit testing framework to test the application. There are 254 automated tests, covering 100% of the Python code.
 
-I fully acknowledge and understand that, in a real-world scenario, an extensive set of additional tests would be more comprehensive.
+### Running the tests
 
-### Python (Unit Testing)
+From the project folder:
 
-I have used Django's built-in unit testing framework to test the application functionality.
+```
+python manage.py test
+```
 
-In order to run the tests, I ran the following command in the terminal each time:
+To also measure coverage:
 
-`python3 manage.py test name-of-app `
+```
+coverage run manage.py test
+coverage report
+```
 
-To create the coverage report, I would then run the following commands:
+For a clickable report showing exactly which lines are tested, run `coverage html` and open `htmlcov/index.html`. (In Git Bash on Windows, use `.venv/Scripts/python -m coverage ...` with forward slashes.)
 
-`coverage run --source=name-of-app manage.py test`
+`manage.py test` automatically uses `sue_bensassi_designs/settings_test.py`, which has:
 
-`coverage report`
+- an in-memory database, so tests never touch the live database
+- fake Stripe keys, with every call to Stripe mocked, so no real payments are made
+- Django's in-memory email backend, so no real emails are sent
+- quiet logging, so expected errors in tests don't clutter the output
 
-Here are the results my unit tests:
+What is measured is set in `.coveragerc` (migrations, settings and the tests themselves are left out).
 
-![screenshot](documentation/testing/pythonunittesting.png)
+### Results
 
-Below are the results from the various apps on my application that I've tested:
-
-| App | Coverage | Screenshot |
+| App | Tests | Coverage |
 | --- | --- | --- |
-| Cart | 95% | ![screenshot](documentation/testing/cart-coverage.png) |
-| Checkout | 51% | ![screenshot](documentation/testing/checkout-coverage.png) |
-| Contact | 97% | ![screenshot](documentation/testing/contact-coverage.png) |
-| Core | 100% | ![screenshot](documentation/testing/core-coverage.png) |
-| Newsletter | 93% | ![screenshot](documentation/testing/newsletter-coverage.png) |
-| Products | 93% | ![screenshot](documentation/testing/products-coverage.png) |
-| Profiles | 94% | ![screenshot](documentation/testing/profiles-coverage.png) |
+| Cart | 29 | 100% |
+| Checkout | 77 | 100% |
+| Contact | 27 | 100% |
+| Core (includes page titles, SEO, policies and accounts) | 44 | 100% |
+| Newsletter | 9 | 100% |
+| Products | 49 | 100% |
+| Profiles | 19 | 100% |
+| **Total** | **254** | **100%** |
 
-#### Unit Test Issues
+Output of `python manage.py test`:
 
-Unit testing the checkout page posed challenges due to the intricate interactions with Stripe elements. To mitigate these challenges, the focus was primarily on testing form validation, given the complexities and uncertainties surrounding other aspects of the page.
+![screenshot](documentation/testing/unit-tests.png)
+
+The coverage report (`coverage html`), with every file at 100%:
+
+![screenshot](documentation/testing/coverage-report.png)
+
+The project settings, URLs, sitemap and error handlers are also covered at 100%.
+
+### What the checkout tests cover
+
+Testing checkout used to be difficult because of Stripe, and coverage was only 51%. The Stripe API is now mocked in the tests, so the full payment flow is tested, including:
+
+- orders are only created after Stripe confirms the payment succeeded
+- the checkout page and the Stripe webhook can't create the same order twice
+- stock is checked before payment, reduced after it, and the store owner is alerted if an item sold out while the customer was paying
+- emails to the customer and store owner, and what happens if sending fails
+- the order success page can only be viewed by whoever placed the order
 
 ## Bugs
 
