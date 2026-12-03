@@ -165,6 +165,7 @@ TEMPLATES = [
                 'django.contrib.messages.context_processors.messages',
                 'django.template.context_processors.media',
                 'cart.contexts.cart_contents',
+                'core.context_processors.contact_details',
             ],
             'builtins': [
                 'crispy_forms.templatetags.crispy_forms_tags',
@@ -182,6 +183,9 @@ AUTHENTICATION_BACKENDS = (
 )
 
 SITE_ID = 1
+
+# Shown on the contact and privacy pages (core.context_processors).
+CONTACT_PHONE = '07951775204'
 
 if 'DEVELOPMENT' in os.environ:
     EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"

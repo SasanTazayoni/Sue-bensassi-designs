@@ -10,6 +10,7 @@ from django.template.loader import render_to_string
 from django.views.decorators.http import require_POST
 
 from core.ratelimit import rate_limited
+from . import user_messages as msg
 from .models import NewsletterSubscription
 
 logger = logging.getLogger(__name__)
@@ -30,7 +31,7 @@ def newsletter_subscribe(request):
         logger.warning('Newsletter sign-up rate limit hit')
         return JsonResponse({
             "success": False,
-            "message": "Too many sign-up attempts. Please try again later.",
+            "message": msg.RATE_LIMITED,
         }, status=429)
 
     email = (request.POST.get("email") or '').strip()
@@ -44,13 +45,13 @@ def newsletter_subscribe(request):
     except ValidationError:
         return JsonResponse({
             "success": False,
-            "message": "A valid Email is required."
+            "message": msg.INVALID_EMAIL,
         })
 
     if NewsletterSubscription.objects.filter(email__iexact=email).exists():
         return JsonResponse({
             "success": False,
-            "message": "This email is already subscribed.",
+            "message": msg.ALREADY_SUBSCRIBED,
         })
 
     try:
@@ -59,7 +60,7 @@ def newsletter_subscribe(request):
         # Someone subscribed the same address a moment ago.
         return JsonResponse({
             "success": False,
-            "message": "This email is already subscribed.",
+            "message": msg.ALREADY_SUBSCRIBED,
         })
 
     # The subscription is saved; a failed welcome email shouldn't turn
@@ -77,5 +78,5 @@ def newsletter_subscribe(request):
 
     return JsonResponse({
         "success": True,
-        "message": "Thank you for subscribing!",
+        "message": msg.SUBSCRIBED,
     })

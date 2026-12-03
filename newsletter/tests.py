@@ -6,6 +6,7 @@ from django.conf import settings
 from django.template.loader import render_to_string
 from django.core.mail import send_mail
 from newsletter.models import NewsletterSubscription
+from newsletter import user_messages as msg
 
 
 class TestNewsletterSubscriptionModel(TestCase):
@@ -39,7 +40,7 @@ class TestNewsletterSubscribeView(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertJSONEqual(
             str(response.content, encoding='utf8'),
-            {"success": True, "message": "Thank you for subscribing!"}
+            {"success": True, "message": msg.SUBSCRIBED}
         )
 
         self.assertEqual(NewsletterSubscription.objects.count(), 1)
@@ -56,7 +57,7 @@ class TestNewsletterSubscribeView(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertJSONEqual(
             str(response.content, encoding='utf8'),
-            {"success": False, "message": "A valid Email is required."}
+            {"success": False, "message": msg.INVALID_EMAIL}
         )
 
         self.assertEqual(NewsletterSubscription.objects.count(), 0)
@@ -114,7 +115,7 @@ class TestNewsletterValidationAndLimits(TestCase):
         for repeat in ['reader@example.com', '  Reader@Example.COM ']:
             with self.subTest(email=repeat):
                 self.assertEqual(self.subscribe(repeat).json(), {
-                    'success': False, 'message': 'This email is already subscribed.'})
+                    'success': False, 'message': msg.ALREADY_SUBSCRIBED})
         self.assertEqual(NewsletterSubscription.objects.count(), 1)
         self.assertEqual(len(mail.outbox), 1)
 
@@ -130,5 +131,5 @@ class TestNewsletterSimultaneousSignup(TestCase):
             response = self.client.post(
                 reverse('newsletter_subscribe'), {'email': 'race@example.com'})
         self.assertEqual(response.json(), {
-            'success': False, 'message': 'This email is already subscribed.'})
+            'success': False, 'message': msg.ALREADY_SUBSCRIBED})
         self.assertEqual(len(mail.outbox), 0)

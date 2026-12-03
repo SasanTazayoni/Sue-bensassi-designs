@@ -24,6 +24,11 @@ class CategoryAdmin(admin.ModelAdmin):
         'name',
     )
 
+    def get_readonly_fields(self, request, obj=None):
+        # The name is in the menu links, so changing it would break them.
+        # Change display_name to rename a category for shoppers.
+        return ('name',) if obj else ()
+
 
 class FakeItemAdmin(admin.ModelAdmin):
     list_display = ('name',)

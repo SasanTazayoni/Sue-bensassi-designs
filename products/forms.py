@@ -19,7 +19,7 @@ class ProductForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         categories = Category.objects.all()
-        display_names = [(c.id, c.get_display_name()) for c in categories]
+        display_names = [(c.id, c.display_name) for c in categories]
 
         self.fields['category'].choices = display_names
         # No extra CSS classes: crispy-forms adds Bootstrap's own field

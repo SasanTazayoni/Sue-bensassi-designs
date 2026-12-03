@@ -101,32 +101,9 @@
         </div>
     </div>
 
-    <!-- Delete Confirmation Modal -->
-    <div class="modal fade" id="deleteModal{{ product.id }}" tabindex="-1" role="dialog" aria-labelledby="deleteModalLabel{{ product.id }}" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered" role="document">
-            <div class="modal-content">
-                <div class="modal-header text-center justify-content-center">
-                    <h2 class="modal-title" id="deleteModalLabel{{ product.id }}">Confirm Deletion</h2>
-                </div>
-                <div class="modal-body">
-                    Are you sure you want to remove this item from the store?
-                </div>
-                <div class="modal-footer justify-content-center">
-                    <form action="{% url 'delete_product' product.id %}" method="POST" class="d-flex justify-content-center align-items-center">
-                        {% csrf_token %}
-                        <button type="submit" class="button button-small btn-secondary px-2">
-                            <i></i><i></i>
-                            <span>Yes</span>
-                        </button>
-                    </form>
-                    <button type="button" class="button button-small btn-info px-2" data-bs-dismiss="modal">
-                        <i></i><i></i>
-                        <span>No</span>
-                    </button>
-                </div>
-            </div>
-        </div>
-    </div>
+    {% if request.user.is_superuser %}
+        {% include 'products/includes/delete_product_modal.html' %}
+    {% endif %}
     
     <!-- Back to top button -->
     <a href="#" class="scroll-up-link" aria-label="Scroll to top button" data-scroll-up="Back to top">

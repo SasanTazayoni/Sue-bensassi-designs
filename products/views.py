@@ -8,13 +8,14 @@ from django.db.models.functions import Lower
 from django.core.paginator import Paginator, EmptyPage, PageNotAnInteger
 from .models import Product, Category
 from .forms import ProductForm
+from . import user_messages as msg
 
 
 def superuser_required(view_func):
     @wraps(view_func)
     def wrapper(request, *args, **kwargs):
         if not request.user.is_superuser:
-            messages.error(request, 'You do not have permission to do that.')
+            messages.error(request, msg.NO_PERMISSION)
             return redirect(reverse('home'))
         return view_func(request, *args, **kwargs)
     return wrapper
@@ -56,10 +57,7 @@ def all_products(request):
         if 'q' in request.GET:
             query = request.GET['q']
             if not query:
-                messages.error(
-                    request,
-                    'You did not enter any search criteria.'
-                )
+                messages.error(request, msg.NO_SEARCH_TERM)
                 return redirect(reverse('products'))
 
             queries = (
@@ -114,13 +112,10 @@ def add_product(request):
         form = ProductForm(request.POST, request.FILES)
         if form.is_valid():
             product = form.save()
-            messages.success(request, 'Successfully added the product!')
+            messages.success(request, msg.ADDED)
             return redirect(reverse('product_detail', args=[product.id]))
         else:
-            messages.error(
-                request,
-                'Failed to add product. Please ensure the form is valid.'
-            )
+            messages.error(request, msg.ADD_FAILED)
     else:
         form = ProductForm()
 
@@ -143,17 +138,13 @@ def edit_product(request, product_id):
         form = ProductForm(request.POST, request.FILES, instance=product)
         if form.is_valid():
             form.save()
-            messages.success(request, 'Updated the product details!')
+            messages.success(request, msg.UPDATED)
             return redirect(reverse('product_detail', args=[product.id]))
         else:
-            messages.error(
-                request,
-                'Failed to update the product details. Please ensure the '
-                'form is valid.'
-            )
+            messages.error(request, msg.UPDATE_FAILED)
     else:
         form = ProductForm(instance=product)
-        messages.warning(request, f'You are editing {product.name}')
+        messages.warning(request, msg.EDITING.format(name=product.name))
 
     template = 'products/edit_product.html'
     context = {
@@ -180,5 +171,5 @@ def delete_product(request, product_id):
     product = get_object_or_404(Product.active, pk=product_id)
     product.is_active = False
     product.save(update_fields=['is_active'])
-    messages.success(request, 'Product removed!')
+    messages.success(request, msg.REMOVED)
     return redirect(reverse('products'))

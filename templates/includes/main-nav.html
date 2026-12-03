@@ -1,3 +1,4 @@
+{% load shop_links %}
 <div class="collapse navbar-collapse" id="main-nav">
     <ul class="navbar-nav w-auto mx-auto">
         <li class="nav-item dropdown">
@@ -21,7 +22,7 @@
                 <a href="{% url 'products' %}?category=linen_notice_boards" class="dropdown-item">Linen</a>
                 <a href="{% url 'products' %}?category=childrens_notice_boards" class="dropdown-item">For children</a>
                 <a href="{% url 'products' %}?category=other_notice_boards" class="dropdown-item">Other designs</a>
-                <a href="{% url 'products' %}?category=floral_notice_boards,spots_and_checks_notice_boards,linen_notice_boards,childrens_notice_boards,other_notice_boards" class="dropdown-item">All notice boards</a>
+                <a href="{% notice_boards_url %}" class="dropdown-item">All notice boards</a>
             </div>
         </li>
         <li class="nav-item">

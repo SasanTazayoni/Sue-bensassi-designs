@@ -7,6 +7,7 @@ from django.contrib.auth.models import User
 from django.contrib.messages import get_messages
 from products.models import Product, Category, FakeItem
 from products.forms import ProductForm
+from products import user_messages as msg
 
 
 class TestProductModels(TestCase):
@@ -17,10 +18,10 @@ class TestProductModels(TestCase):
         category = Category.objects.create(name='TestCat', display_name='Test Cat')
         self.assertEqual(str(category), 'TestCat')
 
-    def test_category_get_display_name(self):
-        """ Test Category get_display_name returns display_name. """
-        category = Category.objects.create(name='TestCat', display_name='Test Cat Display')
-        self.assertEqual(category.get_display_name(), 'Test Cat Display')
+    def test_category_is_notice_board(self):
+        """ Only the categories under "Notice boards" in the menu. """
+        self.assertTrue(Category(name='linen_notice_boards').is_notice_board)
+        self.assertFalse(Category(name='photo_frames').is_notice_board)
 
     def test_product_str(self):
         """ Test Product __str__ returns name. """
@@ -248,7 +249,7 @@ class TestAddProductView(TestCase):
         # Check success message in messages
         messages = list(get_messages(response.wsgi_request))
         self.assertEqual(len(messages), 1)
-        self.assertEqual(str(messages[0]), 'Successfully added the product!')
+        self.assertEqual(str(messages[0]), msg.ADDED)
 
     def test_add_product_view_post_fail_invalid_form(self):
         """
@@ -277,7 +278,7 @@ class TestAddProductView(TestCase):
         # Check error message in messages
         messages = list(get_messages(response.wsgi_request))
         self.assertEqual(len(messages), 1)
-        self.assertEqual(str(messages[0]), 'Failed to add product. Please ensure the form is valid.')
+        self.assertEqual(str(messages[0]), msg.ADD_FAILED)
 
         # Check that no product was added to the database
         self.assertEqual(Product.objects.count(), 0)  # No product should be added
@@ -312,7 +313,7 @@ class TestAddProductView(TestCase):
         # Check error message in messages
         messages = list(get_messages(response.wsgi_request))
         self.assertEqual(len(messages), 1)
-        self.assertEqual(str(messages[0]), 'You do not have permission to do that.')
+        self.assertEqual(str(messages[0]), msg.NO_PERMISSION)
 
         # Check that no product was added to the database
         self.assertEqual(Product.objects.count(), 0)
@@ -387,7 +388,7 @@ class TestEditProductView(TestCase):
         # Check for an error message in messages
         messages = list(get_messages(response.wsgi_request))
         self.assertEqual(len(messages), 1)
-        self.assertEqual(str(messages[0]), 'You do not have permission to do that.')
+        self.assertEqual(str(messages[0]), msg.NO_PERMISSION)
 
         # Ensure that the product is not editable by a normal user
         product = Product.objects.get(pk=self.product_id)
@@ -413,7 +414,7 @@ class TestEditProductView(TestCase):
         # Check success message in messages
         messages = list(get_messages(response.wsgi_request))
         self.assertEqual(len(messages), 1)
-        self.assertEqual(str(messages[0]), 'Updated the product details!')
+        self.assertEqual(str(messages[0]), msg.UPDATED)
 
         # Refresh the product from the database and check updated fields
         self.product.refresh_from_db()
@@ -501,7 +502,7 @@ class TestDeleteProductView(TestCase):
 
         messages = list(get_messages(response.wsgi_request))
         self.assertEqual(len(messages), 1)
-        self.assertEqual(str(messages[0]), 'Product removed!')
+        self.assertEqual(str(messages[0]), msg.REMOVED)
 
     def test_delete_product_get_is_rejected(self):
         """
@@ -528,7 +529,7 @@ class TestDeleteProductView(TestCase):
         self.assertEqual(response.status_code, 302)  # Redirected to home page
         messages = list(get_messages(response.wsgi_request))
         self.assertEqual(len(messages), 1)
-        self.assertEqual(str(messages[0]), 'You do not have permission to do that.')
+        self.assertEqual(str(messages[0]), msg.NO_PERMISSION)
         self.product.refresh_from_db()
         self.assertTrue(self.product.is_active)
 

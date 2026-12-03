@@ -1,5 +1,6 @@
 {% extends 'base.html' %}
 {% load static %}
+{% load shop_links %}
 
 {% block extra_title %}Sue Bensassi Designs | Handmade Home Accessories & Gifts{% endblock %}
 {% block og_title %}Sue Bensassi Designs — Handmade Home Accessories & Gifts{% endblock %}
@@ -120,7 +121,7 @@
             <div class="col-md-4 mb-4">
                 <div class="card showcase-card">
                     <h3 class="sub-header text-center sample mb-0">Notice Boards</h3>
-                    <a href="{% url 'products' %}?category=floral_notice_boards,spots_and_checks_notice_boards,linen_notice_boards,childrens_notice_boards,other_notice_boards" target="_blank" rel="noopener">
+                    <a href="{% notice_boards_url %}" target="_blank" rel="noopener">
                         <img src="{% static 'images/sample-notice-boards.jpg' %}" alt="A sample of notice boards" class="img-fluid" loading="lazy">
                     </a>
                 </div>

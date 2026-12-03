@@ -10,6 +10,7 @@ from django.views.decorators.http import require_POST
 
 from core.ratelimit import rate_limited
 from profiles.models import UserProfile
+from . import user_messages as msg
 from .forms import ContactForm
 from .models import Enquiry
 
@@ -40,11 +41,7 @@ def contact(request):
     if request.method == 'POST':
         if rate_limited(request, 'contact', ENQUIRIES_PER_HOUR, 60 * 60):
             logger.warning('Contact form rate limit hit')
-            messages.error(
-                request,
-                'You have sent several enquiries recently. Please try again '
-                'later, or call us on the number shown on this page.'
-            )
+            messages.error(request, msg.RATE_LIMITED)
             return redirect('contact')
 
         form = ContactForm(request.POST)
@@ -80,16 +77,12 @@ def contact(request):
             except Exception:  # pylint: disable=broad-exception-caught  # logged; enquiry already saved
                 logger.exception('Could not send enquiry notification email')
 
-            messages.success(
-                request,
-                'Your enquiry has been sent successfully.'
-            )
+            messages.success(request, msg.SENT)
             return redirect('contact_success')
 
         messages.error(
             request,
-            'The form data you entered was invalid. '
-            'Please check the form and try again.'
+            msg.INVALID_FORM
         )
     else:
         form = ContactForm()
@@ -126,12 +119,11 @@ def edit_enquiry(request, enquiry_id):
             enquiry.name = form.cleaned_data['name']
             enquiry.message = form.cleaned_data['message']
             enquiry.save(update_fields=['name', 'message'])
-            messages.success(request, 'Enquiry updated.')
+            messages.success(request, msg.UPDATED)
             return redirect('profile')
         messages.error(
             request,
-            'The form data you entered was invalid. '
-            'Please check the form and try again.'
+            msg.INVALID_FORM
         )
     else:
         form = ContactForm(initial=initial)
@@ -155,5 +147,5 @@ def delete_enquiry(request, enquiry_id):
         Enquiry, id=enquiry_id, user_profile__user=request.user
     )
     enquiry.delete()
-    messages.success(request, 'Enquiry deleted successfully.')
+    messages.success(request, msg.DELETED)
     return redirect('profile')

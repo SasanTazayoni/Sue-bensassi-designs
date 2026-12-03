@@ -2,9 +2,9 @@
 {% load static %}
 
 {% block extra_title %}Contact Us | Sue Bensassi Designs{% endblock %}
-{% block description %}Get in touch with Sue Bensassi Designs. Call us at 07951775204 or send an online enquiry and we'll get back to you.{% endblock %}
+{% block description %}Get in touch with Sue Bensassi Designs. Call us at {{ contact_phone }} or send an online enquiry and we'll get back to you.{% endblock %}
 {% block og_title %}Contact Sue Bensassi Designs{% endblock %}
-{% block og_description %}Get in touch with Sue Bensassi Designs. Call us at 07951775204 or send an online enquiry and we'll get back to you.{% endblock %}
+{% block og_description %}Get in touch with Sue Bensassi Designs. Call us at {{ contact_phone }} or send an online enquiry and we'll get back to you.{% endblock %}
 
 {% block content %}
 <main class="plain-background">
@@ -18,7 +18,7 @@
         </div>
         <div class="row">
             <div class="col-12 text-center">
-                <p class="contact-note">For assistance, call us at <strong>07951775204</strong> or fill out the form below.</p>
+                <p class="contact-note">For assistance, call us at <strong>{{ contact_phone }}</strong> or fill out the form below.</p>
             </div>
         </div>
         <div class="row d-flex justify-content-center">

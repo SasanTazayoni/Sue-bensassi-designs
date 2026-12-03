@@ -8,6 +8,7 @@ from django.utils import timezone
 from django.contrib.auth import get_user_model
 from contact.models import Enquiry
 from profiles.models import UserProfile
+from contact import user_messages as msg
 
 
 class TestEnquiryModel(TestCase):
@@ -100,7 +101,7 @@ class TestContactView(TestCase):
 
         messages = list(get_messages(response.wsgi_request))
         self.assertEqual(len(messages), 1)
-        self.assertEqual(str(messages[0]), 'Your enquiry has been sent successfully.')
+        self.assertEqual(str(messages[0]), msg.SENT)
 
         self.assertEqual(Enquiry.objects.count(), 1)
         enquiry = Enquiry.objects.first()
@@ -359,7 +360,7 @@ class DeleteEnquiryViewTests(TestCase):
         # Check if success message is displayed
         messages = list(get_messages(response.wsgi_request))
         self.assertEqual(len(messages), 1)
-        self.assertEqual(str(messages[0]), 'Enquiry deleted successfully.')
+        self.assertEqual(str(messages[0]), msg.DELETED)
 
 
 class ContactProtectionTests(TestCase):
@@ -423,4 +424,4 @@ class ContactProtectionTests(TestCase):
             {'name': 'M', 'email': 'm@example.com', 'message': 'Updated'})
 
         messages = [str(m) for m in get_messages(response.wsgi_request)]
-        self.assertIn('Enquiry updated.', messages)
+        self.assertIn(msg.UPDATED, messages)

@@ -1,0 +1,48 @@
+{% extends 'base.html' %}
+{% load static %}
+{% comment %}
+    Shared page for adding and editing a product. add_product.html and
+    edit_product.html fill in the title, heading, form action and button.
+{% endcomment %}
+
+{% block meta %}
+    {{ block.super }}
+    <meta name="robots" content="noindex, nofollow">
+{% endblock %}
+
+{% block extra_js %}
+    <script src="{% static 'js/productImage.js' %}" defer></script>
+{% endblock %}
+
+{% block content %}
+<main class="background">
+    <div class="container top-container d-flex justify-content-center align-items-center" data-top-block>
+        <div class="card form-container product-form">
+            <header class="text-center">
+                <h1>{% block form_heading %}{% endblock %}</h1>
+            </header>
+            <hr class="divider">
+            <form method="POST" action="{% block form_action %}{% endblock %}" class="form mb-2 flex-column" enctype="multipart/form-data">
+                {% csrf_token %}
+                {% for field in form %}
+                    {% if field.name != 'image' %}
+                        {{ field | as_crispy_field }}
+                    {% else %}
+                        {{ field }}
+                    {% endif %}
+                {% endfor %}
+                <div class="text-center btn-container">
+                    <button class="button btn-secondary" type="submit">
+                        <i></i><i></i>
+                        <span>{% block submit_label %}{% endblock %}</span>
+                    </button>
+                    <a class="button btn-info" href="{% url 'products' %}">
+                        <i></i><i></i>
+                        <span>Cancel</span>
+                    </a>
+                </div>
+            </form>
+        </div>
+    </div>
+</main>
+{% endblock %}

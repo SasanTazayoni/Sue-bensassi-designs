@@ -8,14 +8,36 @@ class Category(models.Model):
     class Meta:
         verbose_name_plural = 'Categories'
 
-    name = models.CharField(max_length=200)
+    # The categories under "Notice boards" in the menu. Listed once here so
+    # the menu, home page and products page all agree.
+    NOTICE_BOARDS = (
+        'floral_notice_boards',
+        'spots_and_checks_notice_boards',
+        'linen_notice_boards',
+        'childrens_notice_boards',
+        'other_notice_boards',
+    )
+
+    # The name used in links (?category=photo_frames). Unique, and read-only
+    # in the admin once created, because the menu links point at it.
+    # display_name is the label shoppers see and can be changed freely.
+    name = models.SlugField(
+        max_length=200,
+        unique=True,
+        help_text=(
+            'Used in links, e.g. photo_frames. Lower case letters, numbers '
+            "and underscores. It can't be changed later, because the menu "
+            'links use it.'
+        ),
+    )
     display_name = models.CharField(max_length=200, default='')
 
     def __str__(self):
         return self.name
 
-    def get_display_name(self):
-        return self.display_name
+    @property
+    def is_notice_board(self):
+        return self.name in self.NOTICE_BOARDS
 
 
 class ActiveProductManager(models.Manager):

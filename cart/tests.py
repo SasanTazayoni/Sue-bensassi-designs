@@ -5,6 +5,7 @@ from django.contrib.messages import get_messages
 from products.models import Product, Category
 from urllib.parse import urlencode
 from django.contrib import messages
+from cart import user_messages as msg
 
 
 class ViewCartTest(TestCase):
@@ -116,7 +117,7 @@ class AddToCartViewTest(TestCase):
         # Check if the correct message was added
         messages = list(get_messages(response.wsgi_request))
         self.assertEqual(len(messages), 1)
-        self.assertEqual(str(messages[0]), f'{quantity} {self.product.name} added to your cart.')
+        self.assertEqual(str(messages[0]), msg.ADDED.format(quantity=quantity, name=self.product.name))
 
     def test_add_to_cart_insufficient_stock(self):
         """
@@ -169,7 +170,7 @@ class AddToCartViewTest(TestCase):
         # Check if the correct message was added
         messages = list(get_messages(response.wsgi_request))
         self.assertEqual(len(messages), 2)
-        self.assertEqual(str(messages[1]), f'{additional_quantity} {self.product.name} added to your cart.')
+        self.assertEqual(str(messages[1]), msg.ADDED.format(quantity=additional_quantity, name=self.product.name))
 
 
 class AddToCartInvalidQuantityTest(TestCase):
@@ -207,14 +208,14 @@ class AddToCartInvalidQuantityTest(TestCase):
         response = self._post_quantity(0)
         self.assertNotIn(str(self.product.id), self.client.session.get('cart', {}))
         messages = list(get_messages(response.wsgi_request))
-        self.assertEqual(str(messages[0]), 'Quantity must be greater than zero.')
+        self.assertEqual(str(messages[0]), msg.QUANTITY_TOO_LOW)
 
     def test_negative_quantity_is_rejected(self):
         """ A negative quantity is not added (it would lower the total). """
         response = self._post_quantity(-1)
         self.assertNotIn(str(self.product.id), self.client.session.get('cart', {}))
         messages = list(get_messages(response.wsgi_request))
-        self.assertEqual(str(messages[0]), 'Quantity must be greater than zero.')
+        self.assertEqual(str(messages[0]), msg.QUANTITY_TOO_LOW)
 
     def test_negative_quantity_does_not_reduce_existing_item(self):
         """ A negative quantity cannot shrink an item already in the cart. """
@@ -318,7 +319,7 @@ class AdjustCartViewTest(TestCase):
         # Check if the correct message was added
         messages = list(get_messages(response.wsgi_request))
         self.assertEqual(len(messages), 1)
-        self.assertEqual(str(messages[0]), f'{self.product.name} quantity updated to 2.')
+        self.assertEqual(str(messages[0]), msg.QUANTITY_UPDATED.format(name=self.product.name, quantity=2))
 
     def test_adjust_cart_exceed_stock(self):
         """
@@ -363,7 +364,7 @@ class AdjustCartViewTest(TestCase):
         # Check if the correct error message was added
         messages = list(get_messages(response.wsgi_request))
         self.assertEqual(len(messages), 1)
-        self.assertEqual(str(messages[0]), 'Quantity must be greater than zero.')
+        self.assertEqual(str(messages[0]), msg.QUANTITY_TOO_LOW)
         # The existing quantity is left alone.
         self.assertEqual(self.client.session['cart'], {str(self.product.id): 1})
 
@@ -384,7 +385,7 @@ class AdjustCartViewTest(TestCase):
         # Check if the correct error message was added
         messages = list(get_messages(response.wsgi_request))
         self.assertEqual(len(messages), 1)
-        self.assertEqual(str(messages[0]), 'Quantity must be greater than zero.')
+        self.assertEqual(str(messages[0]), msg.QUANTITY_TOO_LOW)
         # The existing quantity is left alone.
         self.assertEqual(self.client.session['cart'], {str(self.product.id): 1})
 
@@ -448,7 +449,7 @@ class RemoveFromCartViewTest(TestCase):
 
         # Check if the correct message was added
         messages = list(get_messages(response.wsgi_request))
-        self.assertEqual(str(messages[0]), f'{self.product.name} removed from your cart.')
+        self.assertEqual(str(messages[0]), msg.REMOVED.format(name=self.product.name))
 
     def test_remove_item_not_in_cart(self):
         """
@@ -462,7 +463,7 @@ class RemoveFromCartViewTest(TestCase):
         response = self.client.post(reverse('remove_from_cart', args=[self.product.id]))
         self.assertEqual(response.status_code, 200)
         messages = list(get_messages(response.wsgi_request))
-        self.assertEqual(str(messages[0]), f'{self.product.name} is not in your cart.')
+        self.assertEqual(str(messages[0]), msg.NOT_IN_CART.format(name=self.product.name))
 
 
 class AddToCartWithQueryParamsTest(TestCase):
@@ -474,16 +475,17 @@ class AddToCartWithQueryParamsTest(TestCase):
             stock=50,
         )
 
-    def test_add_to_cart_preserves_query_params(self):
+    def test_add_to_cart_returns_to_the_same_search_and_page(self):
         """
-        Test that redirect URL preserves GET query parameters.
+        The products page sends its full path as redirect_url, so the
+        shopper lands back on the same search, category, sort and page.
         """
+        page = reverse('products') + '?q=pens+%26+pencils&sort=price&page=2'
         response = self.client.post(
-            reverse('add_to_cart', args=[self.product.id]) + '?page=2',
-            {'quantity': 1, 'redirect_url': reverse('products')}
+            reverse('add_to_cart', args=[self.product.id]),
+            {'quantity': 1, 'redirect_url': page}
         )
-        self.assertEqual(response.status_code, 302)
-        self.assertIn('page=2', response['Location'])
+        self.assertRedirects(response, page, fetch_redirect_response=False)
 
     def test_add_to_cart_existing_item_exceeds_stock(self):
         """
@@ -514,7 +516,7 @@ class RemoveFromCartEdgeCaseTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(self.client.session['cart'], {})
         messages = [str(m) for m in get_messages(response.wsgi_request)]
-        self.assertEqual(messages, ['That item removed from your cart.'])
+        self.assertEqual(messages, [msg.REMOVED.format(name='That item')])
 
     def test_get_does_not_remove(self):
         product = Product.objects.create(name='P', description='x', price=5, stock=1)
