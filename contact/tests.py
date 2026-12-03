@@ -173,6 +173,22 @@ class TestContactView(TestCase):
         self.assertEqual(Enquiry.objects.count(), 0)
         self.assertEqual(len(mail.outbox), 0)
 
+    def test_message_label_points_at_the_textarea(self):
+        """ The Message label is connected to the textarea (A3). """
+        response = self.client.get(reverse('contact'))
+        self.assertContains(response, '<label for="id_message">')
+        self.assertContains(response, 'id="id_message"')
+
+    def test_error_toast_interrupts_but_success_toast_is_polite(self):
+        """ Only errors use role="alert" (A6). """
+        error = self.client.post(reverse('contact'), {})
+        self.assertContains(error, 'role="alert" aria-live="assertive"')
+        success = self.client.post(reverse('contact'), {
+            'name': 'Test User', 'email': 'test@example.com', 'message': 'Hello.',
+        }, follow=True)
+        self.assertContains(success, 'role="status" aria-live="polite"')
+        self.assertNotContains(success, 'role="alert"')
+
 
 class TestContactSuccessView(TestCase):
     """

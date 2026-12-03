@@ -3,6 +3,7 @@
 :root {
     --color-primary: rgb(108, 117, 125);
     --color-secondary: rgba(0, 0, 0, 0.3);
+    --color-placeholder: #5c636a;
     --color-tertiary: rgb(230, 230, 230);
     --color-accent: rgba(182, 211, 229, 0.5);
     --color-text: rgba(0, 0, 0, 1);
@@ -342,13 +343,18 @@ input[type="password"]:focus,
 input[type="number"]:focus,
 input[type="tel"]:focus,
 textarea:focus,
-.form-control:focus {
+select:focus,
+.form-control:focus,
+.form-select:focus {
     border-color: var(--color-primary);
-    outline: 0;
+    box-shadow: none;
+    /* Clearly visible keyboard focus (WCAG 2.4.7) */
+    outline: 2px solid #343a40;
+    outline-offset: 2px;
 }
 
 input::placeholder {
-    color: var(--color-secondary);
+    color: var(--color-placeholder);
     font-weight: 600;
 }
 
@@ -1093,6 +1099,16 @@ footer a:hover {
     overflow: visible;
 }
 
+/* White header text needs 4.5:1 contrast. The standard teal and green only
+   reach ~3:1, so toast headers use their darker shades (~5:1). */
+.custom-toast .toast-header.bg-info {
+    background-color: #117a8b !important;
+}
+
+.custom-toast .toast-header.bg-success {
+    background-color: #1e7e34 !important;
+}
+
 .cart-notification-wrapper {
     height: 200px;
     overflow-x: hidden;
@@ -1221,6 +1237,8 @@ footer a:hover {
 .stripe-style-input:active {
     box-shadow: 0 1px 3px 1px #cfd7df;
     border-color: rgb(160, 160, 245);
+    outline: 2px solid #343a40;
+    outline-offset: 2px;
 }
 
 .StripeElement--invalid {
@@ -1233,7 +1251,7 @@ footer a:hover {
 }
 
 .stripe-style-input::placeholder {
-    color: var(--color-secondary);
+    color: var(--color-placeholder);
     font-weight: 600;
 }
 
@@ -1353,13 +1371,8 @@ footer a:hover {
     margin: 0;
 }
 
-.form-control:focus {
-    outline: none;
-    box-shadow: none;
-}
-
 .form-control::placeholder {
-    color: var(--color-secondary);
+    color: var(--color-placeholder);
     font-weight: 600;
 }
 
@@ -1412,9 +1425,17 @@ footer a:hover {
     text-align: center;
 }
 
+/* min-height (not height) so the form can grow now it has visible labels;
+   height: 100% keeps both cards the same height side by side. */
 .delivery-info-card,
 .order-history-card {
-    height: 480px;
+    min-height: 480px;
+    height: 100%;
+}
+
+.delivery-info-card .form-label {
+    display: block;
+    text-align: left;
 }
 
 .order-history-card {

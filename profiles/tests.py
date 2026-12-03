@@ -30,12 +30,6 @@ class TestUserProfileForm(TestCase):
         })
         self.assertTrue(form.is_valid())
 
-    def test_labels_are_removed(self):
-        """ Test that all field labels are set to False. """
-        form = UserProfileForm()
-        for field in form.fields:
-            self.assertFalse(form.fields[field].label)
-
     def test_autofocus_on_phone_number(self):
         """ Test that autofocus is set on the default_phone_number field. """
         form = UserProfileForm()
@@ -51,6 +45,16 @@ class TestUserProfileForm(TestCase):
                 'profile-form-input',
                 form.fields[field].widget.attrs.get('class', '')
             )
+
+    def test_fields_have_visible_labels_and_autocomplete(self):
+        """ Every field has a real label (A1) and an autocomplete hint. """
+        form = UserProfileForm()
+        for name, field in form.fields.items():
+            with self.subTest(field=name):
+                self.assertTrue(field.label)
+                self.assertNotIn('placeholder', field.widget.attrs)
+                self.assertTrue(field.widget.attrs.get('autocomplete'))
+        self.assertEqual(form.fields['default_postcode'].label, 'Postal Code')
 
 
 class TestUserProfileModel(TestCase):
@@ -170,3 +174,9 @@ class TestProfileView(TestCase):
         request.user = other_user
         with self.assertRaises(Http404):
             order_history(request, order.order_number)
+
+    def test_profile_page_renders_field_labels(self):
+        self.client.login(username='testuser', password='testpassword')
+        response = self.client.get(reverse('profile'))
+        self.assertContains(response, 'for="id_default_postcode" class="form-label')
+        self.assertContains(response, 'Postal Code')

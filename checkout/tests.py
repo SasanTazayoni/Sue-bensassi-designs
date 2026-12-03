@@ -41,26 +41,10 @@ class TestOrderForm(TestCase):
         })
         self.assertTrue(form.is_valid())
 
-    def test_labels_are_removed(self):
-        """ Test that all field labels are set to False. """
-        form = OrderForm()
-        for field in form.fields:
-            self.assertFalse(form.fields[field].label)
-
     def test_autofocus_on_full_name(self):
         """ Test that autofocus is set on the full_name field. """
         form = OrderForm()
         self.assertTrue(form.fields['full_name'].widget.attrs.get('autofocus'))
-
-    def test_required_fields_have_asterisk_in_placeholder(self):
-        """ Test that required fields show * in their placeholder. """
-        form = OrderForm()
-        for field_name, field in form.fields.items():
-            placeholder = form.fields[field_name].widget.attrs.get('placeholder', '')
-            if field.required:
-                self.assertIn('*', placeholder)
-            else:
-                self.assertNotIn('*', placeholder)
 
     def test_required_fields(self):
         """ Each required delivery field is rejected when blank, and only those. """
@@ -72,6 +56,28 @@ class TestOrderForm(TestCase):
             with self.subTest(field=field):
                 self.assertEqual(form.errors[field], ['This field is required.'])
         self.assertEqual(set(form.errors), set(required))
+
+    def test_fields_have_visible_labels(self):
+        """ Every field has a real label (A1), not just a placeholder. """
+        form = OrderForm()
+        expected = {
+            'full_name': 'Full Name', 'email': 'Email Address',
+            'phone_number': 'Phone Number', 'street_address1': 'Street Address 1',
+            'street_address2': 'Street Address 2', 'town_or_city': 'Town or City',
+            'postcode': 'Postal Code', 'county': 'County, State or Locality',
+        }
+        self.assertEqual({name: f.label for name, f in form.fields.items()}, expected)
+        for name, field in form.fields.items():
+            with self.subTest(field=name):
+                self.assertNotIn('placeholder', field.widget.attrs)
+
+    def test_fields_have_autocomplete_hints(self):
+        """ Browsers can autofill the delivery details (WCAG 1.3.5). """
+        attrs = {n: f.widget.attrs.get('autocomplete') for n, f in OrderForm().fields.items()}
+        self.assertEqual(attrs['full_name'], 'name')
+        self.assertEqual(attrs['email'], 'email')
+        self.assertEqual(attrs['postcode'], 'postal-code')
+        self.assertTrue(all(attrs.values()))
 
 
 @override_settings(STRIPE_SECRET_KEY='sk_test_fake')

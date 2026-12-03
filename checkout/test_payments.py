@@ -743,3 +743,15 @@ class CheckoutPageExtraTests(PaymentTestCase):
         response = self.client.get(reverse('checkout'))
         messages = [str(m) for m in get_messages(response.wsgi_request)]
         self.assertTrue(any('Stripe public key is missing' in m for m in messages))
+
+    @patch('stripe.PaymentIntent.create')
+    def test_checkout_page_shows_labels_and_required_markers(self, create):
+        create.return_value = make_intent(status='requires_payment_method')
+        self.set_session(cart=self.cart)
+        response = self.client.get(reverse('checkout'))
+        for field in ['full_name', 'email', 'phone_number', 'street_address1',
+                      'street_address2', 'town_or_city', 'postcode', 'county']:
+            with self.subTest(field=field):
+                self.assertContains(response, f'for="id_{field}" class="form-label')
+        self.assertContains(response, 'autocomplete="postal-code"')
+        self.assertContains(response, 'asteriskField')  # required fields marked
