@@ -58,7 +58,7 @@
       <div class="col-12 col-lg-4 my-auto py-1 py-lg-0">
         <form method="GET" action="{% url 'products' %}">
           <div class="input-group w-100">
-            <input class="form-control" type="text" name="q" placeholder="Search for a product">
+            <input class="form-control" type="text" name="q" placeholder="Search for a product" aria-label="Search for a product">
             <div class="input-group-append">
               <button class="form-control button button-square btn-secondary" id="search-button" type="submit" aria-label="Search">
                 <span class="nav-icon">
@@ -92,7 +92,7 @@
                         <a href="{% url 'add_product' %}" class="dropdown-item">Add Product</a>
                     {% endif %}
                     <a href="{% url 'profile' %}" class="dropdown-item">My Profile</a>
-                    <a href="{% url 'account_logout' %}" class="dropdown-item" id="logout-link">Logout</a>
+                    <a href="{% url 'account_logout' %}" class="dropdown-item" data-logout-link>Logout</a>
                 {% else %}
                     <a href="{% url 'account_signup' %}" class="dropdown-item">Register</a>
                     <a href="{% url 'account_login' %}" class="dropdown-item">Login</a>
@@ -121,6 +121,8 @@
         <button class="navbar-toggler" type="button" data-toggle="collapse" data-target="#main-nav" aria-controls="main-nav" aria-expanded="false" aria-label="Toggle navigation">
           <span class="navbar-toggler-icon"></span>
         </button>
+        {# Search, account and cart for screens below lg (the row above is hidden there) #}
+        {% include 'includes/mobile-top-header.html' %}
         {% include 'includes/main-nav.html' %}
       </nav>
     </div>

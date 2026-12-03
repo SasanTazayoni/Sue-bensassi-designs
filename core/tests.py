@@ -122,3 +122,40 @@ class TestRateLimit(TestCase):
         self.assertEqual(results, [False, False, False, True, True])
         other = self.make_request(remote='203.0.113.6')
         self.assertFalse(rate_limited(other, 'test', 3, 60))
+
+
+class TestMobileHeader(TestCase):
+    """
+    Below 992px the desktop top row is hidden, so the mobile header must
+    provide search, account and cart links.
+    """
+
+    def get_home(self):
+        return self.client.get(reverse('home')).content.decode()
+
+    def test_mobile_header_is_rendered(self):
+        html = self.get_home()
+        self.assertIn('id="mobile-search"', html)
+        self.assertIn('id="user-options"', html)
+        self.assertIn('placeholder="Search our site"', html)
+
+    def test_anonymous_visitor_can_log_in_and_register_on_mobile(self):
+        html = self.get_home()
+        # Each link appears twice: desktop row + mobile header.
+        self.assertEqual(html.count(f'href="{reverse("account_login")}"'), 2)
+        self.assertEqual(html.count(f'href="{reverse("account_signup")}"'), 2)
+        self.assertEqual(html.count(f'href="{reverse("view_cart")}"'), 2)
+
+    def test_logged_in_user_gets_profile_and_modal_logout_on_mobile(self):
+        from django.contrib.auth import get_user_model
+        user = get_user_model().objects.create_user('member', 'm@example.com', 'pw')
+        self.client.force_login(user)
+        html = self.get_home()
+        self.assertEqual(html.count(f'href="{reverse("profile")}"'), 2)
+        # Both logout links open the POST confirmation modal.
+        self.assertEqual(html.count('data-logout-link'), 2)
+
+    def test_search_inputs_have_accessible_names(self):
+        html = self.get_home()
+        self.assertIn('aria-label="Search for a product"', html)
+        self.assertIn('aria-label="Search our site"', html)
