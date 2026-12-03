@@ -1,14 +1,14 @@
 {% extends 'base.html' %}
 {% load static %}
 
-{% block extra_title %}- Edit Enquiry{% endblock %}
+{% block extra_title %}Edit Enquiry | Sue Bensassi Designs{% endblock %}
 
 {% block content %}
 <main class="plain-background">
     <div class="container top-container d-flex justify-content-center align-items-center" data-top-block>
         <div class="row">
             <div class="card contact-form-container mx-3 mb-5">
-                <h2 class="mt-2">Edit Enquiry</h2>
+                <h1 class="h2 mt-2">Edit Enquiry</h1>
                 <hr class="divider">
                 <form method="POST" class="contact-form">
                     {% csrf_token %}

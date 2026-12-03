@@ -7,7 +7,7 @@
     <meta http-equiv="X-UA-Compatible" content="ie=edge">
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
-    <meta name="description" content="{% block description %}Discover Sue Bensassi Designs for stylish home accessories and custom gifts. Explore our range of filing chests, notice boards, memo blocks, photo frames, and more. Customisable designs available with a variety of fabrics. Perfect for children and adults alike. Based in the UK.{% endblock %}">
+    <meta name="description" content="{% block description %}Handmade home accessories and custom gifts from West London: notice boards, filing chests, photo frames and more, made in the fabric you choose.{% endblock %}">
     <meta name="keywords" content="Sue Bensassi Designs, Home Accessories, Custom Gifts, Filing Chests, Notice Boards, Memo Blocks, Photo Frames, Photo Albums, Key Holders, Home Organization, Custom Designs, UK Home Accessories, Children's Gifts, Custom Fabric Designs">
   {% endblock %}
 
@@ -18,7 +18,8 @@
   <meta property="og:url" content="{{ request.scheme }}://{{ request.get_host }}{{ request.path }}">
   <meta property="og:title" content="{% block og_title %}Sue Bensassi Designs — Handmade Home Accessories & Gifts{% endblock %}">
   <meta property="og:description" content="{% block og_description %}Discover handmade home accessories and custom gifts from Sue Bensassi Designs. Filing chests, notice boards, photo frames and more, handcrafted in West London.{% endblock %}">
-  <meta property="og:image" content="{% block og_image %}{{ request.scheme }}://{{ request.get_host }}/static/images/background.jpg{% endblock %}">
+  {% static 'images/background.jpg' as default_og_image %}
+  <meta property="og:image" content="{% block og_image %}{{ request.scheme }}://{{ request.get_host }}{{ default_og_image }}{% endblock %}">
 
   {% block favicon %}
     <link rel="apple-touch-icon" sizes="180x180" href="{% static 'favicon/apple-touch-icon.png' %}">
@@ -27,7 +28,14 @@
     <link rel="manifest" href="{% static 'favicon/site.webmanifest' %}">
   {% endblock %}
 
+  {# Pages can preload their main (largest) image here #}
+  {% block preload %}{% endblock %}
+
   {% block css %}
+    {# Google Fonts via <link> (not a CSS @import) so they download alongside the other stylesheets #}
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,100..900;1,100..900&family=Pavanam&display=swap">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.9/dist/css/bootstrap.min.css" integrity="sha384-yEPZ7jP9S0QKiUQ0m3jjsO4ProIW7wvR9gXkI7JOGa2XVsw53Yke2bsdkBbjmmiX" crossorigin="anonymous">
     {# Font Awesome Free 6.7.2 (same version the old kit served), pinned with SRI #}
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css" integrity="sha512-Evv84Mr4kqVGRNSgIGL/F/aIDqQb7xQ2vcrdIwxfjThSH8CSR7PBEakCr51Ck+w+/U6swU2Im1vVX0SVk9ABhg==" crossorigin="anonymous" referrerpolicy="no-referrer">

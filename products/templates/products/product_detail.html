@@ -9,7 +9,7 @@
 {% block description %}{{ product.description|truncatechars:160 }}{% endblock %}
 {% block og_title %}{{ product.name }}{% endblock %}
 {% block og_description %}{{ product.description|truncatechars:200 }}{% endblock %}
-{% block og_image %}{% if product.image %}{{ product.image.url }}{% else %}{{ request.scheme }}://{{ request.get_host }}/static/images/background.jpg{% endif %}{% endblock %}
+{% block og_image %}{% if product.image %}{{ product.image.url }}{% else %}{% static 'images/background.jpg' as fallback_image %}{{ request.scheme }}://{{ request.get_host }}{{ fallback_image }}{% endif %}{% endblock %}
 
 {% block content %}
 <main class="plain-background">
@@ -20,11 +20,11 @@
                     <div class="image-container w-100">
                         {% if product.image %}
                             <a href="{{ product.image.url }}" target="_blank" rel="noopener">
-                                <img class="card-img" src="{{ product.image.url }}" alt="{{ product.name }}">
+                                <img class="card-img" src="{{ product.image.url }}" alt="{{ product.name }}" fetchpriority="high">
                             </a>
                         {% else %}
                             <a href="{% url 'product_detail' product.id %}">
-                                <img class="card-img" src="{% static 'images/noimage.png' %}" alt="{{ product.name }}">
+                                <img class="card-img" src="{% static 'images/noimage.png' %}" alt="{{ product.name }}" fetchpriority="high">
                             </a>
                         {% endif %}
                     </div>

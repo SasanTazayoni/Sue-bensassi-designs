@@ -126,11 +126,11 @@
         </div>
     </div>
     <div id="loading-overlay">
-        <h1 class="loading-spinner">
-            <span>
-                <i aria-hidden="true" class="fas fa-3x fa-sync-alt fa-spin"></i>
-            </span>
-        </h1>
+        {# role="status" so screen readers announce it; not a heading, as the page already has its main one #}
+        <div class="loading-spinner" role="status">
+            <i aria-hidden="true" class="fas fa-3x fa-sync-alt fa-spin"></i>
+            <span class="visually-hidden">Processing your payment, please wait.</span>
+        </div>
     </div>
 
     <!-- Back to top button -->
