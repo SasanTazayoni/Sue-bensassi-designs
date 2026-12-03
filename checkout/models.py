@@ -6,6 +6,10 @@ from profiles.models import UserProfile
 
 
 class Order(models.Model):
+
+    class Meta:
+        ordering = ['-date']
+
     order_number = models.CharField(max_length=32, null=False, editable=False, db_index=True)
     user_profile = models.ForeignKey(
         UserProfile, on_delete=models.SET_NULL,
@@ -61,22 +65,35 @@ class OrderLineItem(models.Model):
         Order, null=False, blank=False,
         on_delete=models.CASCADE, related_name='lineitems'
     )
+    # PROTECT: a product that has been ordered can't be deleted, so order
+    # history can't be wiped. The shop soft-deletes via Product.is_active.
     product = models.ForeignKey(
-        Product, null=False, blank=False, on_delete=models.CASCADE
+        Product, null=False, blank=False, on_delete=models.PROTECT
     )
     quantity = models.IntegerField(null=False, blank=False, default=0)
+    # Snapshots taken when the line item is first saved, so editing the
+    # product later doesn't change past receipts.
+    product_name = models.CharField(max_length=200, editable=False)
+    unit_price = models.DecimalField(
+        max_digits=6, decimal_places=2, editable=False
+    )
     lineitem_total = models.DecimalField(
-        max_digits=6, decimal_places=2, null=False, blank=False, editable=False
+        max_digits=10, decimal_places=2, null=False, blank=False, editable=False
     )
 
     def save(self, *args, **kwargs):
         """
-        Override the original save method to set the lineitem total
-        and update the order total.
+        Snapshot the product's name and price on first save, then set the
+        line total from the snapshot (the order total is updated by the
+        post_save signal).
         """
 
-        self.lineitem_total = self.product.price * self.quantity
+        if not self.product_name:
+            self.product_name = self.product.name
+        if self.unit_price is None:
+            self.unit_price = self.product.price
+        self.lineitem_total = self.unit_price * self.quantity
         super().save(*args, **kwargs)
 
     def __str__(self):
-        return f'{self.product.name} on order {self.order.order_number}'
+        return f'{self.product_name} on order {self.order.order_number}'

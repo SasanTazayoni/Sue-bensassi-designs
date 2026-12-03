@@ -10,7 +10,8 @@ class Enquiry(models.Model):
     replied_to = models.BooleanField(default=False)
     user_profile = models.ForeignKey(
         UserProfile,
-        on_delete=models.CASCADE,
+        # Keep the enquiry if the user's account is deleted, as orders do.
+        on_delete=models.SET_NULL,
         null=True,
         blank=True,
         related_name='enquiries'

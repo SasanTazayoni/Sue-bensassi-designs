@@ -94,16 +94,19 @@ class TestProductsViewWithPagination(TestCase):
         # Verify that we have 30 products in total (from setUp method)
         self.assertEqual(Product.objects.count(), 30)
 
-        # Verify the content of the first page of products
-        self.assertEqual(products[0].name, 'Test Product 0')
-        self.assertEqual(products[11].name, 'Test Product 11')
+        # Products are ordered by name (Product.Meta.ordering), so the
+        # first page holds the first 12 names in alphabetical order.
+        expected_names = sorted(f'Test Product {i}' for i in range(30))
+        self.assertEqual([p.name for p in products], expected_names[:12])
 
-        # Example testing the second page if exists
-        if products.has_next():
-            response = self.client.get(self.products_list_url + '?page=2')
+        # Walking all pages returns every product exactly once (stable,
+        # ordered pagination: nothing repeated or skipped).
+        seen = [p.name for p in products]
+        for page in (2, 3):
+            response = self.client.get(f'{self.products_list_url}?page={page}')
             self.assertEqual(response.status_code, 200)
-            products = response.context['products']
-            self.assertEqual(len(products), 12)  # Assuming 12 per page, adjust as necessary
+            seen += [p.name for p in response.context['products']]
+        self.assertEqual(seen, expected_names)
 
         # Assert template used
         self.assertTemplateUsed(response, 'products/products.html')
@@ -475,40 +478,118 @@ class TestDeleteProductView(TestCase):
 
     def test_delete_product_superuser(self):
         """
-        Test DELETE request to delete product view as a superuser.
+        A superuser's POST (what the delete modal sends) soft-deletes the
+        product: it stays in the database but is hidden from the shop.
         """
         url = reverse('delete_product', args=[self.product.id])
-        response = self.client.delete(url)
+        response = self.client.post(url)
 
-        # Check that the product is deleted
-        self.assertEqual(response.status_code, 302)  # Redirect after successful delete
-        self.assertEqual(Product.objects.filter(pk=self.product.id).exists(), False)
+        self.assertRedirects(response, reverse('products'), fetch_redirect_response=False)
+        self.product.refresh_from_db()
+        self.assertFalse(self.product.is_active)
+        self.assertFalse(Product.active.filter(pk=self.product.id).exists())
 
-        # Check success message in messages
         messages = list(get_messages(response.wsgi_request))
         self.assertEqual(len(messages), 1)
         self.assertEqual(str(messages[0]), 'Product removed!')
 
+    def test_delete_product_get_is_rejected(self):
+        """
+        GET can't delete (no CSRF protection on GET): a link or <img> on
+        another site must not remove products.
+        """
+        url = reverse('delete_product', args=[self.product.id])
+        response = self.client.get(url)
+
+        self.assertEqual(response.status_code, 405)
+        self.product.refresh_from_db()
+        self.assertTrue(self.product.is_active)
+
     def test_delete_product_normal_user(self):
         """
-        Test DELETE request to delete product view as a normal user (should be denied).
+        A normal user's POST is refused and the product stays on sale.
         """
         normal_user = User.objects.create_user('user', 'user@example.com', 'userpassword')
         self.client.force_login(normal_user)
 
         url = reverse('delete_product', args=[self.product.id])
-        response = self.client.delete(url)
+        response = self.client.post(url)
 
-        # Check that the response is a redirect (normal user should be denied)
         self.assertEqual(response.status_code, 302)  # Redirected to home page
-
-        # Check for an error message in messages
         messages = list(get_messages(response.wsgi_request))
         self.assertEqual(len(messages), 1)
         self.assertEqual(str(messages[0]), 'You do not have permission to do that.')
+        self.product.refresh_from_db()
+        self.assertTrue(self.product.is_active)
 
-        # Ensure that the product is not deleted
-        self.assertTrue(Product.objects.filter(pk=self.product.id).exists())
+    def test_delete_modal_posts_a_form(self):
+        """ The confirmation modal submits a POST form with a CSRF token. """
+        response = self.client.get(reverse('product_detail', args=[self.product.id]))
+        delete_url = reverse('delete_product', args=[self.product.id])
+        self.assertContains(response, f'action="{delete_url}" method="POST"')
+        self.assertNotContains(response, f'href="{delete_url}"')
+
+
+class TestInactiveProductsAreHidden(TestCase):
+    """ A soft-deleted product disappears from every shopper-facing place. """
+
+    def setUp(self):
+        self.on_sale = Product.objects.create(
+            name='On Sale', description='x', price=10, stock=5,
+        )
+        self.removed = Product.objects.create(
+            name='Removed', description='x', price=10, stock=5, is_active=False,
+        )
+
+    def test_hidden_from_product_list(self):
+        response = self.client.get(reverse('products'))
+        names = [p.name for p in response.context['products']]
+        self.assertEqual(names, ['On Sale'])
+
+    def test_detail_page_404s(self):
+        response = self.client.get(reverse('product_detail', args=[self.removed.id]))
+        self.assertEqual(response.status_code, 404)
+
+    def test_hidden_from_sitemap(self):
+        body = self.client.get('/sitemap.xml').content.decode()
+        self.assertIn(f'/products/{self.on_sale.id}/', body)
+        self.assertNotIn(f'/products/{self.removed.id}/', body)
+
+    def test_cannot_be_added_to_cart(self):
+        response = self.client.post(
+            reverse('add_to_cart', args=[self.removed.id]), {'quantity': 1}
+        )
+        self.assertEqual(response.status_code, 404)
+
+    def test_dropped_from_existing_cart(self):
+        session = self.client.session
+        session['cart'] = {str(self.on_sale.id): 1, str(self.removed.id): 2}
+        session.save()
+        response = self.client.get(reverse('view_cart'))
+        self.assertEqual(response.context['product_count'], 1)
+        self.assertEqual(response.context['grand_total'], 10)
+
+
+class TestProductOrdering(TestCase):
+    """ Listings have a fixed order, so pagination is stable. """
+
+    def test_default_order_is_by_name(self):
+        for name in ['Charlie', 'alpha', 'Bravo']:
+            Product.objects.create(name=name, description='x', price=5, stock=1)
+        response = self.client.get(reverse('products'))
+        self.assertTrue(response.context['products'].paginator.object_list.ordered)
+        self.assertEqual(
+            [p.name for p in response.context['products']],
+            list(Product.objects.values_list('name', flat=True)),
+        )
+
+    def test_equal_prices_are_tie_broken_by_id(self):
+        ids = [
+            Product.objects.create(name=f'P{i}', description='x', price=5, stock=1).id
+            for i in range(3)
+        ]
+        response = self.client.get(reverse('products') + '?sort=price&direction=asc')
+        self.assertEqual([p.id for p in response.context['products']], ids)
 
 
 class TestProductForm(TestCase):

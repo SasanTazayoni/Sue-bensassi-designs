@@ -116,10 +116,13 @@
                     Are you sure you want to remove this item from the store?
                 </div>
                 <div class="modal-footer justify-content-center">
-                    <a class="button button-small btn-secondary px-2" href="{% url 'delete_product' product.id %}">
-                        <i></i><i></i>
-                        <span>Yes</span>
-                    </a>
+                    <form action="{% url 'delete_product' product.id %}" method="POST" class="d-flex justify-content-center align-items-center">
+                        {% csrf_token %}
+                        <button type="submit" class="button button-small btn-secondary px-2">
+                            <i></i><i></i>
+                            <span>Yes</span>
+                        </button>
+                    </form>
                     <button type="button" class="button button-small btn-info px-2" data-dismiss="modal">
                         <i></i><i></i>
                         <span>No</span>

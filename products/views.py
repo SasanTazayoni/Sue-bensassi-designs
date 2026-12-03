@@ -2,6 +2,7 @@ from functools import wraps
 from django.shortcuts import render, redirect, reverse, get_object_or_404
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.views.decorators.http import require_POST
 from django.db.models import Q
 from django.db.models.functions import Lower
 from django.core.paginator import Paginator, EmptyPage, PageNotAnInteger
@@ -24,7 +25,7 @@ def all_products(request):
     A view to show all products. This view also handles sorting and searching.
     """
 
-    products = Product.objects.all()
+    products = Product.active.all()
     query = None
     categories = None
     sort = None
@@ -44,7 +45,8 @@ def all_products(request):
                 direction = request.GET['direction']
                 if direction == 'desc':
                     sortkey = f'-{sortkey}'
-            products = products.order_by(sortkey)
+            # 'pk' breaks ties (e.g. equal prices) so pages stay stable.
+            products = products.order_by(sortkey, 'pk')
 
         if 'category' in request.GET:
             categories = request.GET['category'].split(',')
@@ -94,7 +96,7 @@ def all_products(request):
 def product_detail(request, product_id):
     """ A view to show the details of a product. """
 
-    product = get_object_or_404(Product, pk=product_id)
+    product = get_object_or_404(Product.active, pk=product_id)
 
     context = {
         'product': product,
@@ -162,12 +164,21 @@ def edit_product(request, product_id):
     return render(request, template, context)
 
 
+@require_POST
 @login_required
 @superuser_required
 def delete_product(request, product_id):
-    """ Delete a product from the store. """
+    """
+    Remove a product from the store.
 
-    product = get_object_or_404(Product, pk=product_id)
-    product.delete()
+    POST only, so a link or image on another site can't trigger it (GET
+    requests have no CSRF protection). The product is soft-deleted: it is
+    hidden from the shop but kept, so past orders keep their line items.
+    Reactivate it from the Django admin.
+    """
+
+    product = get_object_or_404(Product.active, pk=product_id)
+    product.is_active = False
+    product.save(update_fields=['is_active'])
     messages.success(request, 'Product removed!')
     return redirect(reverse('products'))

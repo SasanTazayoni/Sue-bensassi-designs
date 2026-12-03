@@ -1,5 +1,10 @@
+from decimal import Decimal
 from unittest.mock import patch
+from django.contrib.auth.models import User
+from django.db import connection
+from django.db.models import ProtectedError
 from django.test import TestCase, override_settings
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from .forms import OrderForm
 from .models import Order, OrderLineItem
@@ -372,3 +377,131 @@ class TestOrderLineItemModel(TestCase):
         item.delete()
         self.order.refresh_from_db()
         self.assertEqual(self.order.grand_total, 0)
+
+
+class TestOrderHistoryIntegrity(TestCase):
+    """
+    Past orders must not change when products are edited or removed.
+    """
+
+    def setUp(self):
+        self.order = Order.objects.create(
+            full_name='Test User',
+            email='test@example.com',
+            phone_number='1234567890',
+            street_address1='1 First Street',
+            street_address2='Flat 2',
+            town_or_city='Test City',
+            postcode='TE1 1ST',
+        )
+        self.product = Product.objects.create(
+            name='Floral Board', description='x', price=Decimal('24.50'), stock=10,
+        )
+        self.item = OrderLineItem.objects.create(
+            order=self.order, product=self.product, quantity=2,
+        )
+
+    def test_name_and_price_are_snapshotted(self):
+        self.assertEqual(self.item.product_name, 'Floral Board')
+        self.assertEqual(self.item.unit_price, Decimal('24.50'))
+        self.assertEqual(self.item.lineitem_total, Decimal('49.00'))
+
+    def test_editing_product_does_not_change_past_line_items(self):
+        self.product.name = 'Renamed Board'
+        self.product.price = Decimal('99.00')
+        self.product.save()
+
+        # Re-saving the line item (e.g. in the admin) keeps the snapshot.
+        item = OrderLineItem.objects.get(pk=self.item.pk)
+        item.save()
+        item.refresh_from_db()
+        self.order.refresh_from_db()
+
+        self.assertEqual(item.product_name, 'Floral Board')
+        self.assertEqual(item.unit_price, Decimal('24.50'))
+        self.assertEqual(item.lineitem_total, Decimal('49.00'))
+        self.assertEqual(self.order.grand_total, Decimal('49.00'))
+
+    def test_ordered_product_cannot_be_hard_deleted(self):
+        with self.assertRaises(ProtectedError):
+            self.product.delete()
+        self.assertTrue(OrderLineItem.objects.filter(pk=self.item.pk).exists())
+
+    def test_soft_deleting_product_keeps_order_intact(self):
+        superuser = User.objects.create_superuser('admin', 'a@example.com', 'pw')
+        self.client.force_login(superuser)
+        self.client.post(reverse('delete_product', args=[self.product.id]))
+
+        self.order.refresh_from_db()
+        self.assertTrue(OrderLineItem.objects.filter(pk=self.item.pk).exists())
+        self.assertEqual(self.order.grand_total, Decimal('49.00'))
+
+    def test_confirmation_page_shows_snapshot_and_address_2(self):
+        self.product.name = 'Renamed Board'
+        self.product.price = Decimal('99.00')
+        self.product.save()
+
+        response = self.client.get(
+            reverse('checkout_success', args=[self.order.order_number])
+        )
+        self.assertContains(response, 'Floral Board')
+        self.assertContains(response, '2 @ £24.50 each')
+        self.assertNotContains(response, 'Renamed Board')
+        # Address 2 row shows street_address2, not street_address1 twice.
+        self.assertContains(response, 'Flat 2')
+        self.assertContains(response, '1 First Street', count=1)
+
+    def test_orders_are_newest_first(self):
+        newer = Order.objects.create(
+            full_name='Later', email='l@example.com', phone_number='1',
+            street_address1='x', town_or_city='x', postcode='x',
+        )
+        self.assertEqual(list(Order.objects.all())[0], newer)
+
+    def test_profile_order_history_has_no_per_item_queries(self):
+        """ The profile page doesn't query once per line item. """
+        user = User.objects.create_user('shopper', 's@example.com', 'pw')
+        self.order.user_profile = user.userprofile
+        self.order.save()
+        for _ in range(5):
+            OrderLineItem.objects.create(
+                order=self.order, product=self.product, quantity=1,
+            )
+        self.client.force_login(user)
+
+        self.client.get(reverse('profile'))  # warm up session/site caches
+        with CaptureQueriesContext(connection) as ctx:
+            response = self.client.get(reverse('profile'))
+        self.assertContains(response, 'Floral Board x 1')
+        product_queries = [
+            q for q in ctx.captured_queries
+            if 'FROM "products_product"' in q['sql']
+        ]
+        self.assertEqual(product_queries, [])
+
+
+class TestCheckoutRejectsRemovedProducts(TestCase):
+    """ A product removed after being added to the cart can't be bought. """
+
+    def test_checkout_post_with_removed_product(self):
+        product = Product.objects.create(
+            name='Gone', description='x', price=10, stock=5, is_active=False,
+        )
+        session = self.client.session
+        session['cart'] = {str(product.id): 1}
+        session.save()
+
+        response = self.client.post(reverse('checkout'), {
+            'full_name': 'Test User',
+            'email': 'test@example.com',
+            'phone_number': '1234567890',
+            'street_address1': '123 Test Street',
+            'town_or_city': 'Test City',
+            'postcode': 'TE1 1ST',
+            'client_secret': 'pi_test_secret_key',
+        })
+
+        self.assertRedirects(response, reverse('view_cart'), fetch_redirect_response=False)
+        self.assertFalse(OrderLineItem.objects.exists())
+        product.refresh_from_db()
+        self.assertEqual(product.stock, 5)

@@ -8,8 +8,12 @@ class ProductAdmin(admin.ModelAdmin):
         'category',
         'price',
         'stock',
+        'is_active',
         'image',
     )
+    # Untick is_active to hide a product; tick it to bring a removed one back.
+    list_editable = ('is_active',)
+    list_filter = ('is_active', 'category')
 
     ordering = ('name',)
 

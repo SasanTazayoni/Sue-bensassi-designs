@@ -7,7 +7,8 @@ class ProductForm(forms.ModelForm):
 
     class Meta:
         model = Product
-        fields = '__all__'
+        # is_active is managed by delete (soft delete) and the Django admin.
+        exclude = ('is_active',)
 
     image = forms.ImageField(
                 label='Image',

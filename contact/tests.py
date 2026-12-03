@@ -23,6 +23,17 @@ class TestEnquiryModel(TestCase):
         self.assertIn('Test User', str(enquiry))
         self.assertIn('test@example.com', str(enquiry))
 
+    def test_enquiry_kept_when_user_deleted(self):
+        """ Deleting a user keeps their enquiries (like orders), unlinked. """
+        user = get_user_model().objects.create_user('leaver', 'l@example.com', 'pw')
+        enquiry = Enquiry.objects.create(
+            name='Leaver', email='l@example.com', message='Hello',
+            user_profile=user.userprofile,
+        )
+        user.delete()
+        enquiry.refresh_from_db()
+        self.assertIsNone(enquiry.user_profile)
+
 
 class TestContactForm(TestCase):
     """ Test the ContactForm. """

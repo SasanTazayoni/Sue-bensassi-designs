@@ -78,8 +78,10 @@ def checkout(request):
                 with transaction.atomic():
                     order.save()
                     for item_id, item_data in cart.items():
-                        product = Product.objects.get(id=item_id)
-                        updated = Product.objects.filter(
+                        # Removed (inactive) products can't be bought; they
+                        # raise DoesNotExist like a missing product.
+                        product = Product.active.get(id=item_id)
+                        updated = Product.active.filter(
                             id=item_id, stock__gte=item_data
                         ).update(stock=F('stock') - item_data)
                         if not updated:

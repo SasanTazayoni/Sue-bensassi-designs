@@ -10,7 +10,7 @@ def cart_contents(request):
 
     product_map = {
         str(p.pk): p
-        for p in Product.objects.filter(pk__in=cart.keys())
+        for p in Product.active.filter(pk__in=cart.keys())
     }
 
     for item_id, quantity in cart.items():
