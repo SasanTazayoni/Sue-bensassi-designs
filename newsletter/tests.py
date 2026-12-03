@@ -147,3 +147,18 @@ class TestNewsletterValidationAndLimits(TestCase):
         self.assertTrue(response.json()['success'])
         self.assertTrue(NewsletterSubscription.objects.filter(
             email='reader@example.com').exists())
+
+
+class TestNewsletterSimultaneousSignup(TestCase):
+    """ Two sign-ups for the same address at the same instant. """
+
+    def test_duplicate_created_by_a_parallel_request(self):
+        from unittest.mock import patch
+        from django.db import IntegrityError
+        with patch('newsletter.views.NewsletterSubscription.objects.create',
+                   side_effect=IntegrityError):
+            response = self.client.post(
+                reverse('newsletter_subscribe'), {'email': 'race@example.com'})
+        self.assertEqual(response.json(), {
+            'success': False, 'message': 'This email is already subscribed.'})
+        self.assertEqual(len(mail.outbox), 0)

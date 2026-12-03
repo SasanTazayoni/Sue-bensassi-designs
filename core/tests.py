@@ -159,3 +159,17 @@ class TestMobileHeader(TestCase):
         html = self.get_home()
         self.assertIn('aria-label="Search for a product"', html)
         self.assertIn('aria-label="Search our site"', html)
+
+
+class TestRateLimitExpiryRace(TestCase):
+    """ The counter expiring between add() and incr() starts a fresh count. """
+
+    def test_counter_restarts_if_it_expired_mid_update(self):
+        from unittest.mock import patch
+        from django.core.cache import cache
+        from django.test import RequestFactory
+        from core.ratelimit import rate_limited
+        request = RequestFactory().post('/', REMOTE_ADDR='203.0.113.50')
+        with patch('core.ratelimit.cache.incr', side_effect=ValueError):
+            self.assertFalse(rate_limited(request, 'race', 3, 60))
+        self.assertEqual(cache.get('ratelimit:race:203.0.113.50'), 1)

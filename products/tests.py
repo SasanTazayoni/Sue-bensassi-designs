@@ -665,3 +665,16 @@ class TestProductForm(TestCase):
                 'rounded-5',
                 form.fields[field].widget.attrs.get('class', '')
             )
+
+
+class TestAddProductPage(TestCase):
+    """ A superuser can open the empty Add Product form. """
+
+    def test_get_shows_empty_form(self):
+        admin = User.objects.create_superuser('admin', 'admin@example.com', 'pw')
+        self.client.force_login(admin)
+        response = self.client.get(reverse('add_product'))
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, 'products/add_product.html')
+        self.assertIsInstance(response.context['form'], ProductForm)
+        self.assertFalse(response.context['form'].is_bound)

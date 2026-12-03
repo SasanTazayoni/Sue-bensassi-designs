@@ -651,3 +651,95 @@ class OrderCreationIntegrityTests(PaymentTestCase):
         self.assertEqual(len(product_selects), 1)
         self.assertEqual(len(line_item_inserts), 1)
         self.assertEqual(order.grand_total, Decimal('20.00'))
+
+
+class ServiceInputValidationTests(TestCase):
+    """ Malformed payment ids and tampered carts are rejected. """
+
+    def test_payment_intent_id_only_accepts_client_secrets(self):
+        from checkout.services import payment_intent_id
+        for bad in ['', None, 'pi_123', 'abc_secret_x', 'cus_1_secret_x']:
+            with self.subTest(value=bad):
+                self.assertIsNone(payment_intent_id(bad))
+        self.assertEqual(payment_intent_id('pi_123_secret_abc'), 'pi_123')
+
+    def test_parse_cart_rejects_tampered_input(self):
+        from checkout.services import CartError, parse_cart
+        bad_carts = [
+            'not json', '{', json.dumps([1, 2]), {},
+            {'abc': 1}, {'1': 0}, {'1': -2}, {'1': True}, {'1': '2'}, {'1': 1.5},
+        ]
+        for cart in bad_carts:
+            with self.subTest(cart=cart):
+                with self.assertRaises(CartError):
+                    parse_cart(cart)
+        self.assertEqual(parse_cart('{"5": 2}'), {'5': 2})
+
+
+@stripe_settings
+class PaidOrderEdgeCaseTests(PaymentTestCase):
+    """ After payment, unusual situations must never lose the order. """
+
+    def details(self):
+        return {k: v for k, v in FORM_DATA.items() if k != 'client_secret'}
+
+    def test_product_deleted_after_payment_still_creates_order_and_alerts(self):
+        gone = Product.objects.create(
+            name='Gone soon', description='x', price=Decimal('5.00'), stock=5)
+        gone_id = gone.id
+        cart = {str(self.product.id): 1, str(gone_id): 1}
+        gone.delete()  # never ordered, so a hard delete is allowed
+
+        with self.assertLogs('checkout.services', level='ERROR'):
+            order, created = get_or_create_order(
+                make_intent(amount=1500, cart=cart), self.details())
+
+        self.assertTrue(created)
+        self.assertEqual(order.lineitems.count(), 1)  # the product that still exists
+        owner_email = next(m for m in mail.outbox if m.to == ['owner@example.com'])
+        self.assertIn(f'product #{gone_id} no longer exists', owner_email.body)
+
+    def test_owner_alert_email_failure_is_logged(self):
+        from checkout.services import alert_owner
+        with patch('checkout.services.send_mail',
+                   side_effect=smtplib.SMTPException('mail down')), \
+                self.assertLogs('checkout.services', level='ERROR') as logs:
+            alert_owner('Test subject', 'Test body')
+        self.assertTrue(any('Could not send owner alert' in line for line in logs.output))
+
+
+@stripe_settings
+class CheckoutPageExtraTests(PaymentTestCase):
+    """ Remaining checkout page paths. """
+
+    def test_empty_cart_redirects_to_products(self):
+        response = self.client.get(reverse('checkout'))
+        self.assertRedirects(response, reverse('products'), fetch_redirect_response=False)
+
+    @patch('stripe.PaymentIntent.create')
+    def test_logged_in_customer_gets_saved_details_prefilled(self, create):
+        create.return_value = make_intent(status='requires_payment_method')
+        user = User.objects.create_user(
+            'shopper', 'shopper@example.com', 'pw', first_name='Sue', last_name='Buyer')
+        profile = user.userprofile
+        profile.default_postcode = 'W10 6QH'
+        profile.default_town_or_city = 'London'
+        profile.save()
+        self.client.force_login(user)
+        self.set_session(cart=self.cart)
+
+        form = self.client.get(reverse('checkout')).context['order_form']
+
+        self.assertEqual(form.initial['full_name'], 'Sue Buyer')
+        self.assertEqual(form.initial['email'], 'shopper@example.com')
+        self.assertEqual(form.initial['postcode'], 'W10 6QH')
+        self.assertEqual(form.initial['town_or_city'], 'London')
+
+    @override_settings(STRIPE_PUBLIC_KEY='')
+    @patch('stripe.PaymentIntent.create')
+    def test_missing_public_key_shows_warning(self, create):
+        create.return_value = make_intent(status='requires_payment_method')
+        self.set_session(cart=self.cart)
+        response = self.client.get(reverse('checkout'))
+        messages = [str(m) for m in get_messages(response.wsgi_request)]
+        self.assertTrue(any('Stripe public key is missing' in m for m in messages))
