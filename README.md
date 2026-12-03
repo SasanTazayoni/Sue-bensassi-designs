@@ -639,6 +639,7 @@ Although the site has many features, there are several additional ones I would l
 - [![Gmail](https://img.shields.io/badge/Gmail_SMTP-grey?logo=gmail&logoColor=EA4335)](https://mail.google.com) used for sending emails in my application (SMTP with an app password).
 - [![Font Awesome](https://img.shields.io/badge/Font_Awesome-grey?logo=fontawesome&logoColor=528DD7)](https://fontawesome.com) used for the icons.
 - [![django-allauth](https://img.shields.io/badge/django--allauth-grey?logo=django&logoColor=092E20)](https://allauth.org) used for user accounts, log-in and email verification.
+- [![django-crispy-forms](https://img.shields.io/badge/django--crispy--forms-grey?logo=django&logoColor=092E20)](https://django-crispy-forms.readthedocs.io) with [crispy-bootstrap5](https://github.com/django-crispy-forms/crispy-bootstrap5) used to render forms with Bootstrap 5 styling.
 - [![Coverage.py](https://img.shields.io/badge/Coverage.py-grey?logo=python&logoColor=3776AB)](https://coverage.readthedocs.io) used to measure automated test coverage.
 - [![ChatGPT](https://img.shields.io/badge/ChatGPT-grey?logo=chromatic&logoColor=75A99C)](https://chat.openai.com) used to help debug, troubleshoot, and explain things.
 
@@ -1093,6 +1094,7 @@ In the local environment:
 * `DEBUG` is set to "True", which shows detailed error pages.
 * `DEVELOPMENT` is set, so emails are printed in the terminal instead of being sent.
 * `DATABASE_URL` is left unset, so a local SQLite database is used.
+* `HOST` is usually left unset. If you do set it, also set `LOCALHOST` (e.g. `127.0.0.1`), because once `HOST` is set Django no longer allows localhost on its own.
 
 On Heroku:
 * All variables are retrieved from the Config Vars in the settings.
