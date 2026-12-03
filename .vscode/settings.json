@@ -23,5 +23,12 @@
    "files.autoSave": "off",
    "workbench.colorTheme": "Visual Studio Dark",
    "terminal.integrated.gpuAcceleration": "canvas",
-   "editor.defaultFormatter": "HookyQR.beautify"
+   "editor.defaultFormatter": "HookyQR.beautify",
+   "python.defaultInterpreterPath": "${workspaceFolder}/.venv/Scripts/python.exe",
+   "pylint.importStrategy": "fromEnvironment",
+   "pylint.args": [
+      "--load-plugins=pylint_django",
+      "--django-settings-module=sue_bensassi_designs.settings",
+      "--disable=imported-auth-user"
+   ]
 }
