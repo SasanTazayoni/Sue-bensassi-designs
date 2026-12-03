@@ -109,6 +109,13 @@ hr {
     --bs-card-cap-padding-x: 1.25rem;
 }
 
+/* Bootstrap 4 padded the navbar 1rem at each side. Bootstrap 5 moved that
+   padding to an inner .container, which this navbar doesn't have, so the
+   menu button and cart touched the screen edges on mobile. */
+.navbar {
+    --bs-navbar-padding-x: 1rem;
+}
+
 /* Grid: Bootstrap 4 used 30px gutters and padded every .col-* even outside
    a .row (the product page puts columns straight inside a card). */
 .container,
