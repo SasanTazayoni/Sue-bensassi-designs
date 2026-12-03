@@ -447,7 +447,7 @@ There are 4 different toasts that exist on this website - red (error), yellow (w
 - ![screenshot](documentation/features/yellow.png)
 - Green toasts appear when an action is successful.
 - ![screenshot](documentation/features/green.png)
-- Blue toasts appear when updating the cart. The blue toast also features the current cart details as a quick reference with a "checkout" button.
+- Blue toasts appear when updating the cart. The blue toast also features the current cart details as a quick reference, with a "Go To Cart" button (or "Secure Checkout" when already on the cart page).
 - ![screenshot](documentation/features/blue.png)
 - For screen reader users, red toasts are announced straight away; the others are announced without interrupting.
 
