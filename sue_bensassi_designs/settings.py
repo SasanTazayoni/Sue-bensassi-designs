@@ -273,7 +273,25 @@ USE_TZ = True
 
 STATIC_URL = 'static/'
 STATICFILES_DIRS = (os.path.join(BASE_DIR, 'static'),)
+# Built by `collectstatic` on every Heroku deploy; not committed to git.
 STATIC_ROOT = os.path.join(BASE_DIR, 'staticfiles')
+
+STORAGES = {
+    'default': {
+        'BACKEND': 'django.core.files.storage.FileSystemStorage',
+    },
+    'staticfiles': {
+        # Production: hashed filenames (e.g. styles.3f9a1c.css) + gzip/brotli,
+        # so WhiteNoise can tell browsers to cache static files for a year and
+        # a changed file always gets a new URL. Needs collectstatic to have
+        # run, so local development (DEBUG on) and tests use plain storage.
+        'BACKEND': (
+            'django.contrib.staticfiles.storage.StaticFilesStorage'
+            if DEBUG else
+            'whitenoise.storage.CompressedManifestStaticFilesStorage'
+        ),
+    },
+}
 
 # Default primary key field type
 # https://docs.djangoproject.com/en/4.2/ref/settings/#default-auto-field

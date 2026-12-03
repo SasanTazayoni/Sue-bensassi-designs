@@ -1,12 +1,28 @@
-core.Microsoft*
-core.mongo*
-core.python*
+# Local secrets and environments
 env.py
 .venv/
 venv/
-*.sqlite3
+
+# Python
 __pycache__/
 *.py[cod]
+
+# Local databases and uploads
+*.sqlite3
+media/
+
+# Build output (Heroku runs collectstatic on every deploy)
+staticfiles/
+
+# Test coverage
+.coverage
+htmlcov/
+
+# Tooling
 node_modules/
-.github/
+
+# Left over from the Gitpod / Code Institute template
+core.Microsoft*
+core.mongo*
+core.python*
 cloudinary_python.txt

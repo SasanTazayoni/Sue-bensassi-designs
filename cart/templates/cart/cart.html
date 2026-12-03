@@ -66,14 +66,14 @@
                                     <div class="input-group-prepend">
                                         <button type="button" class="button button-square btn-secondary" aria-label="Decrease quantity" data-decrement>
                                             <i></i><i></i>
-                                            <span><i class="fas fa-minus fa-sm"></i></span>
+                                            <span><i aria-hidden="true" class="fas fa-minus fa-sm"></i></span>
                                         </button>
                                     </div>
                                     <input type="number" class="form-control form control-sm" name="quantity" value="{{ item.quantity }}" min="1" max="{{ item.product.stock }}" aria-label="Quantity for {{ item.product.name }}">
                                     <div class="input-group-append">
                                         <button type="button" class="button button-square btn-secondary" aria-label="Increase quantity" data-increment>
                                             <i></i><i></i>
-                                            <span><i class="fas fa-plus fa-sm"></i></span>
+                                            <span><i aria-hidden="true" class="fas fa-plus fa-sm"></i></span>
                                         </button>
                                     </div>
                                 </div>
@@ -136,7 +136,7 @@
 
     <!-- Back to top button -->
     <a href="#" class="scroll-up-link" aria-label="Scroll to top button" data-scroll-up="Back to top">
-        <i class="fa-regular fa-circle-up"></i>
+        <i aria-hidden="true" class="fa-regular fa-circle-up"></i>
     </a>
 </main>
 {% endblock %}

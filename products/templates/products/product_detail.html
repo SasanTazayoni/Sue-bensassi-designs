@@ -37,7 +37,7 @@
                         {% if product.category %}
                             <p class="small mt-1 mb-0">
                                 <a class="text-muted" href="{% url 'products' %}?category={{ product.category.name }}">
-                                    <i class="fas fa-tag mr-1"></i>{{ product.category.display_name }}
+                                    <i aria-hidden="true" class="fas fa-tag mr-1"></i>{{ product.category.display_name }}
                                 </a>
                             </p>
                         {% endif %}
@@ -64,7 +64,7 @@
                                                 <div class="input-group-prepend">
                                                     <button type="button" class="button button-square btn-secondary" aria-label="Decrease quantity" data-decrement>
                                                         <i></i><i></i>
-                                                        <span><i class="fas fa-minus"></i></span>
+                                                        <span><i aria-hidden="true" class="fas fa-minus"></i></span>
                                                     </button>
                                                 </div>
                                                 <input type="number" class="form-control" name="quantity" value="1" min="1" max="{{ product.stock }}"
@@ -72,7 +72,7 @@
                                                 <div class="input-group-append">
                                                     <button type="button" class="button button-square btn-secondary" aria-label="Increase quantity" data-increment>
                                                         <i></i><i></i>
-                                                        <span><i class="fas fa-plus"></i></span>
+                                                        <span><i aria-hidden="true" class="fas fa-plus"></i></span>
                                                     </button>
                                                 </div>
                                             </div>
@@ -134,7 +134,7 @@
     
     <!-- Back to top button -->
     <a href="#" class="scroll-up-link" aria-label="Scroll to top button" data-scroll-up="Back to top">
-        <i class="fa-regular fa-circle-up"></i>
+        <i aria-hidden="true" class="fa-regular fa-circle-up"></i>
     </a>
 </main>
 {% endblock %}

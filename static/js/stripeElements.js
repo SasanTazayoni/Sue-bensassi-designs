@@ -38,7 +38,7 @@ card.mount('#card-element');
 card.addEventListener('change', function(e) {
     const errorDiv = document.getElementById('card-errors');
     if (e.error) {
-        let html = `<span class="error" role="alert"><i class="fas fa-times">
+        let html = `<span class="error" role="alert"><i aria-hidden="true" class="fas fa-times">
             </i></span><span>${e.error.message}</span>`;
         $(errorDiv).html(html);
     } else {
@@ -100,7 +100,7 @@ form.addEventListener('submit', function(e) {
                 const errorDiv = document.getElementById('card-errors');
                 let html = `
                     <span class="error" role="alert">
-                    <i class="fas fa-times"></i>
+                    <i aria-hidden="true" class="fas fa-times"></i>
                     </span>
                     <span>${result.error.message}</span>`;
                 $(errorDiv).html(html);

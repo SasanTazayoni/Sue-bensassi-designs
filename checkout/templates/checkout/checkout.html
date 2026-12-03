@@ -115,7 +115,7 @@
                             </div>
                             <p class="text-danger mt-4">
                                 <span>
-                                    <i class="fas fa-exclamation-circle"></i>
+                                    <i aria-hidden="true" class="fas fa-exclamation-circle"></i>
                                 </span>
                                 <strong>Your card will be charged £{{ grand_total|floatformat:2 }}</strong>
                             </p>
@@ -128,14 +128,14 @@
     <div id="loading-overlay">
         <h1 class="loading-spinner">
             <span>
-                <i class="fas fa-3x fa-sync-alt fa-spin"></i>
+                <i aria-hidden="true" class="fas fa-3x fa-sync-alt fa-spin"></i>
             </span>
         </h1>
     </div>
 
     <!-- Back to top button -->
     <a href="#" class="scroll-up-link" aria-label="Scroll to top button" data-scroll-up="Back to top">
-        <i class="fa-regular fa-circle-up"></i>
+        <i aria-hidden="true" class="fa-regular fa-circle-up"></i>
     </a>
 </main>
 {% endblock %}

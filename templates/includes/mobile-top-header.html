@@ -1,8 +1,8 @@
 <ul class="d-flex align-right">
     <li class="list-inline-item">
-        <a class="text-black text-decoration-none navbar-link d-block d-lg-none" href="#" id="mobile-search" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+        <a class="text-black text-decoration-none navbar-link d-block d-lg-none" href="#" id="mobile-search" aria-label="Search" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
             <div class="text-center">
-                <div class="nav-icon"><i class="fa-solid fa-magnifying-glass"></i></div>
+                <div class="nav-icon"><i aria-hidden="true" class="fa-solid fa-magnifying-glass"></i></div>
                 <p class="my-0 nav-icon-text">Search</p>
             </div>
         </a>
@@ -13,7 +13,7 @@
                     <div class="input-group-append">
                         <button class="form-control btn btn-black border border-black rounded-0" type="submit" aria-label="Search">
                             <span class="nav-icon">
-                                <i class="fa-solid fa-magnifying-glass"></i>
+                                <i aria-hidden="true" class="fa-solid fa-magnifying-glass"></i>
                             </span>
                         </button>
                     </div>
@@ -22,17 +22,17 @@
         </div>
     </li>
     <li class="list-inline-item">
-        <a href="{% url 'home' %}" class="text-black text-decoration-none d-block d-lg-none navbar-link">
+        <a href="{% url 'home' %}" aria-label="Home" class="text-black text-decoration-none d-block d-lg-none navbar-link">
             <div class="text-center">
-            <div class="nav-icon"><i class="fa-solid fa-house-chimney"></i></div>
+            <div class="nav-icon"><i aria-hidden="true" class="fa-solid fa-house-chimney"></i></div>
             <p class="my-0 nav-icon-text">Home</p>
             </div>
         </a>
     </li>
     <li class="list-inline-item dropdown">
-        <a class="text-black d-block d-lg-none text-decoration-none navbar-link" href="#" id="user-options" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+        <a class="text-black d-block d-lg-none text-decoration-none navbar-link" href="#" id="user-options" aria-label="My Account" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
             <div class="text-center">
-                <div class="nav-icon"><i class="fa-solid fa-user"></i></div>
+                <div class="nav-icon"><i aria-hidden="true" class="fa-solid fa-user"></i></div>
                 <p class="my-0 nav-icon-text">My Account</p>
             </div>
         </a>
@@ -52,7 +52,7 @@
     <li class="list-inline-item">
         <a class="{% if grand_total %}text-info font-weight-bold{% else %}text-black{% endif %} d-block d-lg-none text-decoration-none navbar-link" href="{% url 'view_cart' %}">
             <div class="text-center">
-                <div class="nav-icon"><i class="fas fa-cart-shopping"></i></div>
+                <div class="nav-icon"><i aria-hidden="true" class="fas fa-cart-shopping"></i></div>
                 <p class="my-0 nav-icon-text cart">
                     {% if grand_total %}
                         £{{ grand_total|floatformat:2 }}
